@@ -45,44 +45,75 @@ Measured the same way as the Orchestration column, for the turns that belong to 
 | Unassigned: other talk in the same sessions, after their first task turn | 348 | 58674k / 266k | 169k | 108 min |
 ## Token gain
 
-How much text the local model (Qwen) read and wrote for each task, against the text the cloud side used for
-the same task: the checking agent (`check-cost.txt`) and the orchestrating Claude session (`opus-cost.txt`),
-added up. Gain = Qwen − Cloud. Read tokens count the whole context of every call, so they grow with the
-number of calls; written tokens are what the model produced. k = thousand. The setup's own cost (the
-infrastructure, shared and unassigned rows above) is not part of it.
+How much of the work ran on the local model instead of in the cloud, and how good that work was. Two
+columns per kind of token: what the cloud would have spent on the task without Qwen, and what it spent
+with it (the checking agent and the orchestrating Claude session, added up). Read tokens count the whole
+context of every call, so they grow with the number of calls; written tokens are what a model produced,
+the expensive kind and the one that is really work. k = thousand.
+
+**The assumptions this rests on**:
+
+1. Without Qwen the workflow is: **Opus plans, Sonnet writes the code, Sonnet reviews it.**
+2. Sonnet would solve each task with **about the same number of tokens Qwen used**. This is not
+   measured: to measure it, give the same brief to Sonnet on its own branch and compare.
+3. The Sonnet review after each task happens either way, so it counts on both sides.
+4. Opus planning and orchestration cost the same either way.
+5. Every token Qwen used is then a token that would otherwise have been spent in the cloud, so what the
+   tables show as moved is an **upper bound**.
+6. The quality of the local work is the score (`docs/RUBRIC.md`), the decision and the check verdict,
+   below. Follow-up tasks that fixed earlier work are tasks of their own in the table, so their cost is
+   counted too.
+
+### Where the tokens went (9 of 9 tasks)
+
+| Kind of token | Cloud without Qwen (estimate) | Cloud with Qwen (measured) | Moved to the local model |
+|---|---:|---:|---:|
+| Cached read | 228915k | 29630k | 87% |
+| New read | 3433k | 1384k | 60% |
+| Written | 1065k | 195k | 82% |
+
+“Cloud without Qwen” is the measured cloud side added to Qwen's own tokens (assumptions 1, 2, 4 and 5);
+“cloud with Qwen” is the measured cloud side alone. The last column is the share of the first that the
+local model did. A task with one side unmeasured is left out of these totals.
+
+### How good the local work was (9 scored, 9 with tests, 9 tasks)
+
+| Figure | Value |
+|---|---|
+| Average score, out of 100 | 87.29 (9 tasks) |
+| Decision | Accepted with Minor Fixes 6 · Major Revision Required 3 |
+| Check verdict | TRUSTED 2 · TRUSTED WITH NOTES 5 · NOT TRUSTED 2 |
+| Tests the checks ran | 6027 / 6027 passed (9 tasks) |
+
+Each figure counts only the tasks that have it: no accepted `score.json`, no verdict in `check.txt` or
+no `checks.txt` leaves a task out of that figure, and it is never counted as a zero.
 
 ### Per task
 
-| Task | Qwen cached read | Qwen new read | Qwen written | Cloud cached read | Cloud new read | Cloud written | Gain cached read | Gain new read | Gain written |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-12-12-token-gain | 31438k | 250k | 127k | 4775k | 146k | 27k | 26663k | 104k | 100k |
-| 2026-12-12-share-repo-fixes | 11995k | 151k | 81k | 3838k | 116k | 19k | 8157k | 35k | 62k |
-| 2026-12-12-share-repo | 11529k | 157k | 61k | 4082k | 147k | 26k | 7447k | 10k | 35k |
-| 2026-12-11-tailwind4-layers | 18017k | 204k | 103k | 2594k | 92k | 15k | 15423k | 112k | 88k |
-| 2026-12-11-tailwind4-focus | 10520k | 139k | 66k | 2382k | 85k | 14k | 8138k | 54k | 52k |
-| 2026-12-11-tailwind4-browser-finish | 46658k | 562k | 145k | 3443k | 224k | 22k | 43215k | 338k | 123k |
-| 2026-12-11-tailwind4-browser | 47861k | 287k | 141k | 2992k | 277k | 25k | 44868k | 10k | 115k |
-| 2026-12-10-zod4-deprecations | 3994k | 70k | 31k | 2510k | 146k | 19k | 1484k | -76k | 12k |
-| 2026-12-10-tailwind4 | 17274k | 231k | 114k | 3013k | 152k | 26k | 14261k | 80k | 88k |
+| Task | Score | Decision | Cached read | New read | Written |
+|---|---:|---|---:|---:|---:|
+| 2026-12-12-token-gain | 91.44 | Accepted with Minor Fixes | 36213k → 4775k (−87%) | 395k → 146k (−63%) | 154k → 27k (−82%) |
+| 2026-12-12-share-repo-fixes | 95 | Accepted with Minor Fixes | 15833k → 3838k (−76%) | 267k → 116k (−56%) | 101k → 19k (−81%) |
+| 2026-12-12-share-repo | 79.5 | Major Revision Required | 15611k → 4082k (−74%) | 303k → 147k (−52%) | 87k → 26k (−70%) |
+| 2026-12-11-tailwind4-layers | 86.83 | Accepted with Minor Fixes | 20611k → 2594k (−87%) | 296k → 92k (−69%) | 119k → 15k (−87%) |
+| 2026-12-11-tailwind4-focus | 97.5 | Accepted with Minor Fixes | 12903k → 2382k (−82%) | 224k → 85k (−62%) | 80k → 14k (−83%) |
+| 2026-12-11-tailwind4-browser-finish | 97.08 | Accepted with Minor Fixes | 50101k → 3443k (−93%) | 786k → 224k (−71%) | 167k → 22k (−87%) |
+| 2026-12-11-tailwind4-browser | 68.75 | Major Revision Required | 50853k → 2992k (−94%) | 564k → 277k (−51%) | 166k → 25k (−85%) |
+| 2026-12-10-zod4-deprecations | 93.75 | Accepted with Minor Fixes | 6504k → 2510k (−61%) | 215k → 146k (−32%) | 51k → 19k (−62%) |
+| 2026-12-10-tailwind4 | 75.8 | Major Revision Required | 20287k → 3013k (−85%) | 383k → 152k (−60%) | 140k → 26k (−81%) |
 
-– = not measured: the task's files do not carry that side. Such a task is left out of the totals.
-
-### Totals (9 of 9 tasks)
-
-| Side | Cached read | New read | Written |
-|---|---:|---:|---:|
-| Qwen (local) | 199286k | 2049k | 870k |
-| Cloud (checking agent + orchestrating Claude) | 29630k | 1384k | 195k |
-| Gain (Qwen − Cloud) | 169656k | 665k | 676k |
-| Ratio, cloud : Qwen | 1 : 6.7 | 1 : 1.5 | 1 : 4.5 |
+Each cell is *without → with*, the cloud side without Qwen and the cloud side with it, and the
+share of the first that moved to the local model. – = not measured: the task's files do not carry
+that side. Such a task is in this table and out of the totals above.
 
 Notes:
 
-- The totals cover 9 of the 9 tasks above; a task with one side missing is left out of them.
-- The gain is an **upper bound**: a cloud model might have done the same work with fewer tokens than the
-  local one needed.
+- The cached-read share is the largest because almost all of what the local model read is cache reads,
+  the cheap kind (99% of its reading). The written row is the one that says how much was produced.
 - Tokens of different models and of different kinds are not equal in value, so this compares **amounts of
   work, not money**.
+- The setup's own cost (the infrastructure, shared and unassigned rows above) is not part of it: it
+  belongs to building and running the setup, not to any one task.
 - Where the numbers come from:
   - **Qwen** — `status.txt`, which run.sh writes from Qwen Code's usage record: cached read = `cached_tokens`,
     new read = `input_tokens` − `cached_tokens`, written = `output_tokens`. `input_tokens` is the whole prompt
@@ -93,3 +124,5 @@ Notes:
     two, `tokens_read` is new input + cache writes + cache reads, so the **new read column includes the cache
     writes**, which are not recorded separately. The checking agent is a sub-agent of the orchestrating
     session and `opus-cost.cjs` skips sidechains, so the two files do not count one call twice.
+  - **Quality** — the score and the decision from `score.json` by score.cjs (a score.json that is not
+    accepted counts as no score), the verdict from `check.txt`, the tests from `checks.txt`.

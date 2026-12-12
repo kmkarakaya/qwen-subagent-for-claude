@@ -5,7 +5,8 @@
 # checks.txt (checks.cjs), check-cost.txt (check-cost.cjs), opus-cost.txt (opus-cost.cjs, run here first),
 # score.json -> score.cjs. check.txt is written
 # by Claude from the checking agent's answer (verdict=); it is validated here.
-# The last section, the token gain, is built by scripts/token-gain.cjs from the same files.
+# The last section, the token gain, is built by scripts/token-gain.cjs from the same files: what moved to
+# the local model under the assumptions the section prints, and the quality of that work.
 set -u
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen
 node - "$dir" > "$dir/INDEX.md.tmp" <<'EOF'

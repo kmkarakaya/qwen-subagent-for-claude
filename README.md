@@ -243,15 +243,17 @@ over 251 model calls and 41 minutes of model time, more than the checking and or
 tasks in the table together (about 31 M). You do not pay it: it is the reason this repository exists — you take a
 setup that already works instead of paying for it again.
 
-**The cost per task is the token gain**, at the bottom of [INDEX.md](INDEX.md): for each task, the tokens
-Qwen read and wrote against the tokens the cloud side spent on the same task (the checking agent and the
-orchestrating Claude session), split into cached reads, new reads and written tokens. Over the nine
-tasks of 2026-12-10 to 2026-12-12, the cloud side read about 31 M tokens where Qwen read about 201 M —
-one cloud token for 6.5 local ones, and 99% of those local tokens were cache reads, the cheap kind. For
-written tokens, the expensive kind, the ratio is lower: about 195 k cloud against 870 k local, 1 : 4.5. Two cautions, both
-stated under that table: the gain is an upper bound (a cloud model might have done the same work with
-fewer tokens), and tokens of different models and kinds are not equal in value, so it compares amounts
-of work, not money.
+**The cost per task is what moved to the local model**, at the bottom of [INDEX.md](INDEX.md), under the
+six assumptions it rests on: without Qwen, Opus plans, **Sonnet writes the code** and Sonnet reviews it,
+and Sonnet would need about as many tokens for a task as Qwen did (not measured; the section says how it
+could be). Under those assumptions every token Qwen used is a token the cloud would have spent. Over the
+nine tasks of 2026-12-10 to 2026-12-12 the cloud side spent about 31 M tokens, and Qwen did the other
+201 M on top of it: **87% of the cached reads, 60% of the new reads and 82% of the written tokens moved
+to the local model**, written being the expensive kind and the one that is really work. The work itself
+averaged 87.29 out of 100 (6 accepted with minor fixes, 3 major revision required), the checker's verdict
+was `TRUSTED` or `TRUSTED WITH NOTES` in 7 of the 9 tasks (`NOT TRUSTED` in 2), and every test the
+checks ran passed (6027 / 6027). Two cautions, both stated under that table: it is an upper bound, and
+tokens of different models and kinds are not equal in value, so it compares amounts of work, not money.
 
 It has matured. The evidence is nine real tasks (the last three built this repository), the faults found and fixed along the way (the step limit,
 model-written numbers, the forgotten report reminder, the over-restrictive first version), and scripts
