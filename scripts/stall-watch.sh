@@ -8,8 +8,8 @@
 # Claude stops this watcher with TaskStop, so a normal run wakes Claude once.
 # Run it in Git Bash.
 set -u
-task="${1:?usage: stall-watch.sh <task>}"
 [ $# -eq 1 ] || { echo "usage: stall-watch.sh <task>" >&2; exit 2; }
+task="$1"
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen
 lock="$dir/.lock"
 stall_minutes=10

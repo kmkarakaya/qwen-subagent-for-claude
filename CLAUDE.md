@@ -65,7 +65,7 @@ project does track.
    - `report`: `complete` when the last non-empty line is `REPORT COMPLETE`, else `partial` or `missing`;
    - the time;
    - `repo_changed`: whether git-before and git-after differ;
-   - the session id;
+   - `task`, `mode`, the session id, and `usage_records` (how many usage records of this session were found);
    - Qwen's tokens, tool calls and gross lines written. These come from `~/.qwen/usage_record.jsonl`, records of this session id only, so a parallel interactive `qwen` is not counted. Without a record they read `unknown`.
 5. **Wrap-up.** It copies the session transcript as `session-<id>.jsonl`, resets `tasks/NEXT.md` and rebuilds `INDEX.md`.
 
@@ -101,10 +101,10 @@ server, another provider — works here; the scripts do not care.
 3. **Launch.** Run `bash .local/qwen/scripts/run.sh <task>` with `run_in_background`. There are no limits to pick (the user's decision, 2026-12-11): a turn or time limit chosen per task is a guess, and the 300-turn guess cut the productive tailwind4-browser run at C1 and showed up as Qwen's 68.75. run.sh refuses extra arguments. I am notified when it exits. Tell the user about `watch.mjs`.
    - **Watch instead of a limit (the user's rule, 2026-12-11).** Right after run.sh, start `bash .local/qwen/scripts/stall-watch.sh <task>` with `run_in_background` as well. Both cost no tokens while Qwen works; I am woken only by a notification:
      - run.sh exits (Qwen finished, or an error stopped it): first stop the watcher with TaskStop (its task id from the launch), then go on with step 4. A normal run thus wakes me once.
-     - the watcher prints `STALLED`: Qwen's own transcript has not grown for 10 minutes while the run lives. Tell the user with what Qwen did last (`watch.mjs` output) and let them decide; never stop the run on my own. Restart the watcher if the user wants to keep waiting.
+     - the watcher prints `STALLED`: Qwen's own transcript has not grown for 10 minutes while the run lives. Tell the user with what Qwen did last (`watch.mjs --all` output) and let them decide; never stop the run on my own. Restart the watcher if the user wants to keep waiting.
      - the watcher prints `NO RUN`: run.sh refused to start; its own notification says why.
    - Between launch and a notification I spend no tokens on the run: no checks of my own, unless the user asks.
-   - Not caught: a Qwen that loops (repeats commands) keeps its transcript growing, so it is not a stall; the user sees it in `watch.mjs`. A single step longer than 10 minutes (a long install or test) gives a harmless false STALLED.
+   - Not caught: a Qwen that loops (repeats commands) keeps its transcript growing, so it is not a stall; the user sees it in `watch.mjs --all`. A single step longer than 10 minutes (a long install or test) gives a harmless false STALLED.
 
 4. **Check.** Spawn a Sonnet 5.5 agent with "Follow `.local/qwen/docs/CHECK.md` for task `<task>`" and nothing about the expected result.
    - For code tasks I also read `git diff <base>..qwen/<task>` myself.
@@ -137,11 +137,9 @@ server, another provider — works here; the scripts do not care.
 
 ## Watching Qwen live
 
-`node .local/qwen/scripts/watch.mjs [lines]` follows Qwen's newest session transcript. It prints, with local times:
+`node .local/qwen/scripts/watch.mjs [--all] [lines]` follows Qwen's newest session transcript. It prints, with local times:
 
-- Qwen's messages;
-- file reads and edits;
-- commands;
-- errors.
+- by default: Qwen's messages, its commits and errors;
+- with `--all`: also every file read, edit and command.
 
 It switches to a newer session by itself. It works in PowerShell, cmd and Git Bash. It is read-only: Ctrl+C stops watching, not Qwen. Tell the user about it whenever a run starts. Added 2026-12-10 because the user could not see what Qwen was doing.

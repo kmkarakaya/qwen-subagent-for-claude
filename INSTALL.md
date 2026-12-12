@@ -37,6 +37,7 @@ Run these and read the results; nothing here needs the human.
 | The type-check commands | `package.json` → `scripts` containing `typecheck`/`tsc`; Python → `mypy`/`pyright` if configured; Rust → `cargo check`. A project with no type checker: see S2. |
 | The project's conventions file | The repo root's `CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md` — the file the project writes down for agents. Qwen's rules point at it. |
 | Forbidden files | The project's own `.gitignore` plus its generated and local folders (`node_modules/`, `dist/`, build output, local databases, `.env*`...). S2 turns this into the pattern list. |
+| A git repository | `git rev-parse --is-inside-work-tree` prints `true`. If not, ask the human to `git init` the project first: the scripts run git in it (task branches, effort, checks), and S1 would still succeed without one. |
 | The remote name | `git remote` (usually `origin`; a project with no remote: see S2). |
 
 ## What you must ask the human
@@ -136,7 +137,8 @@ Grep for the marker to find them all:
 grep -rn "Example (RAGStation\|Example (ours" .local/qwen/CLAUDE.md .local/qwen/docs --include='*.md'
 ```
 
-(`README.md` and this file name the marker too; they are not adapted, so the grep leaves them out.)
+(`README.md` and this file name the marker too; they are not adapted, so the grep leaves them out.
+`docs/qwen-settings.example.json` carries the marker as well; S4 fills it in, so the grep leaves it out too.)
 
 **Careful with RUBRIC.md's tables:** `score.cjs` parses "Dimensions and weights", the criteria table
 and "Grades" out of it and refuses a file it cannot parse. Keep their shapes (two, four and three
@@ -155,7 +157,8 @@ Copy `docs/qwen-settings.example.json` to `~/.qwen/settings.json` (create `~/.qw
 Windows `~` is `%USERPROFILE%`). Fill the placeholders from the answers above: the endpoint URL
 (`baseUrl`), the model id (`model.name`) and the key's variable name (`envKey`). If
 `~/.qwen/settings.json` already exists, merge those settings into it instead of overwriting — and
-never overwrite a file you have not read.
+never overwrite a file you have not read. S4 and S5 always use the real `~/.qwen`; there is no setting
+to point them elsewhere.
 
 **Check:**
 
@@ -171,7 +174,7 @@ Tell the human, in these words (adapt the variable name):
 > `YOUR_KEY_VARIABLE=the key`. Save it. Do not paste the key into this chat.
 
 You may create `~/.qwen/.env` empty if it does not exist, but never write a value into it, and never
-`cat` it afterwards. The proof that the key works is S11, which never shows it.
+`cat` it afterwards. The proof that the key works is S10, which never shows it.
 
 ### S6. Ignore `.local/` in the project
 
@@ -192,34 +195,7 @@ For Qwen tasks, read .local/qwen/CLAUDE.md and follow it.
 
 **Check:** `grep -F "qwen/CLAUDE.md" CLAUDE.md` (or wherever you put it) finds the line.
 
-### S8. Remove the author's example tasks
-
-The repository ships the author's results: every folder under `tasks/` except `NEXT.md`, plus the
-`INDEX.md` table of their rows. Which folders those are changes when upstream adds one, so do not work
-from a list — ask git, and delete what it names:
-
-```bash
-git -C .local/qwen ls-files -- 'tasks/*' | grep -v '^tasks/NEXT\.md$' | cut -d/ -f2 | sort -u
-```
-
-That prints the folder names (`2026-12-10-tailwind4`, …). Read them, then delete them:
-
-```bash
-git -C .local/qwen ls-files -- 'tasks/*' | grep -v '^tasks/NEXT\.md$' | cut -d/ -f2 | sort -u |
-  while read -r d; do rm -rf ".local/qwen/tasks/$d"; done
-```
-
-Why: `index.sh` — which `run.sh` runs at the end of every task — rebuilds `INDEX.md` from whatever is
-in `tasks/`. Left in place, these folders would keep producing rows forever: the evaluation-only
-ones as empty rows, and the example task as "⚠ not accepted" (its findings point at files of the
-author's repository), overwriting its own `evaluation.md` with the error list. `INDEX.md` itself needs
-no action: it is rebuilt with only your tasks on the first run. If the human wants to keep the example
-for reading, move it somewhere outside `tasks/` (for example `.local/qwen/docs/example-task/`) instead
-of deleting — `index.sh` only looks at `tasks/`.
-
-**Check:** `ls .local/qwen/tasks` shows only `NEXT.md`.
-
-### S9. Commit the adaptation inside the clone
+### S8. Commit the adaptation inside the clone
 
 The `PROJECT` block, the three docs and the setup's brief now differ from the upstream repository.
 Commit them **inside `.local/qwen`** (its own git, local only — never push), so the next `git pull`
@@ -230,13 +206,12 @@ git -C .local/qwen add scripts/lib.cjs docs/RULES.md docs/RUBRIC.md docs/CHECK.m
 git -C .local/qwen commit -m "chore(install): adapt the setup to this project"
 ```
 
-Add anything else you changed, and S8's deletions too if you deleted rather than moved
-(`git -C .local/qwen add -A tasks`).
+Add anything else you changed.
 
 **Check:** `git -C .local/qwen status --short` is empty, and `git -C .local/qwen remote -v` still
 shows only `origin` pointing at the GitHub URL (no remote was added by you).
 
-### S10. Smoke test the scripts
+### S9. Smoke test the scripts
 
 ```bash
 bash .local/qwen/scripts/new-task.sh smoke
@@ -252,7 +227,7 @@ git -C .local/qwen checkout -- tasks/NEXT.md      # back to the committed "no ta
 ```
 
 Do not rewrite `NEXT.md` with `printf` or a here-doc: on a Windows checkout that writes CRLF into a
-file the repository stores with LF, git then reports it as modified and S9's clean status fails.
+file the repository stores with LF, git then reports it as modified and S8's clean status fails.
 `git checkout` restores the bytes git has.
 
 For a code task, `new-task.sh` needs a clean working tree and a base branch
@@ -261,7 +236,7 @@ after the install the project's own tree is not clean — S6 and S7 changed `.gi
 `CLAUDE.md`. Commit those changes in the project's repository (with the human's OK) before the first
 code task, or `new-task.sh --code` refuses with "working tree not clean".
 
-### S11. The final proof — the model answers
+### S10. The final proof — the model answers
 
 ```bash
 qwen --approval-mode yolo "Reply with exactly: OK" < /dev/null
@@ -279,7 +254,7 @@ the server is down.
   checklist items `C1`, `C2`, ...), `run.sh <task>` in the background, `stall-watch.sh` beside it,
   then a checking agent and the score scripts.
 - **Watch a run live:** `node .local/qwen/scripts/watch.mjs`.
-- **Update the setup later:** `git -C .local/qwen pull`. Your S2/S3 edits are committed (S9), so this
+- **Update the setup later:** `git -C .local/qwen pull`. Your S2/S3 edits are committed (S8), so this
   is a merge; if upstream changed `lib.cjs` or the docs, resolve the conflict by hand.
 - **What the numbers mean:** `INDEX.md` is rebuilt after every run; every number in it comes from a
   script, never from a model.
@@ -289,10 +264,9 @@ the server is down.
 | Symptom | Cause and fix |
 |---|---|
 | `.sh` script fails with `\r` or "command not found" | Run it in Git Bash (Windows), not PowerShell's `bash` (WSL). |
-| A file in the clone has CRLF endings and your multi-line edits do not match | The clone predates the `.gitattributes` that keeps every file at LF, or it was cloned with `core.autocrlf=true` before that. Check with `git -C .local/qwen ls-files --eol`; the fix is to clone again (S1) into a fresh `.local/qwen`. |
-| `tasks/NEXT.md` shows as modified after the smoke test | It was rewritten with `printf` instead of `git -C .local/qwen checkout -- tasks/NEXT.md` (S10). |
+| A file in the clone has CRLF endings and your multi-line edits do not match | The clone predates the `.gitattributes` that keeps every file at LF, it was cloned with `core.autocrlf=true` before that, or the folder was copied in rather than cloned. Check with `git -C .local/qwen ls-files --eol`; the fix is to clone again (S1) into a fresh `.local/qwen`. |
+| `tasks/NEXT.md` shows as modified after the smoke test | It was rewritten with `printf` instead of `git -C .local/qwen checkout -- tasks/NEXT.md` (S9). |
 | `new-task.sh` says "working tree not clean" | For a code task, commit or stash the project's changes first. |
 | Qwen answers with 401 | The `envKey` name in `~/.qwen/settings.json` and the variable name in `~/.qwen/.env` differ, or the key is wrong. Ask the human to re-check; never read the key. |
 | `checks.cjs` reports `tests=0` totals | `PROJECT.tests.summary` does not match the test runner's output; feed the parser the real output (S2). |
 | `score.cjs` refuses `RUBRIC.md` | A parsed table lost its shape in S3; restore two/four/three columns, the same IDs, grades 0-4. |
-| `INDEX.md` rows for the author's tasks | S8 was skipped; delete the folders the git command in S8 names. |

@@ -145,7 +145,8 @@ Confidence:
 - Every field is checked:
   - unknown fields are refused;
   - texts and evidence need at least 10 characters;
-  - a finding's `where` must be a file or folder of the repo (`path` or `path:line`). It is looked for in
+  - a finding's `where` must be a file or folder of the repo (`path` or `path:line`, relative to the repo root; a task that
+    worked in another repository may name `../<that repo>/...`). It is looked for in
     the working tree and in the repo at the commit either end of the run was on. That check is full-strength
     when the evaluator writes `score.json`, because the repo is then still on the checked commit. Later, when
     the repo has moved on or the score.json is the one already accepted, a location the repo can no longer

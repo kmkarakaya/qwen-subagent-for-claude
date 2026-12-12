@@ -45,7 +45,7 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
 
    - `plan`: exactly one entry per checklist ID of prompt.md. Importance 1, 2 or 3; completion 0, 50 or 100 (RUBRIC.md).
    - `criteria`: every criterion ID in RUBRIC.md, each with exactly one of `pass`, `na`, `unverified` or `findings`.
-   - Texts and evidence: at least 10 characters. `where`: a repo path, or `path:line`.
+   - Texts and evidence: at least 10 characters. `where`: a path relative to the repo root, or `path:line` (a task that worked in another repository may name `../<that repo>/...`).
    - No other fields. Never write points, grades, totals, defect counts or an acceptance status.
    - Then run `node .local/qwen/scripts/score.cjs <task>`. It writes `evaluation.md`, or lists what is not accepted, including any criterion that contradicts `checks.txt` (RUBRIC.md, "Rules tied to the checks"). Fix score.json and run it again until it succeeds.
    - Do not write or edit `evaluation.md` yourself.
@@ -54,7 +54,8 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
 
 - Read-only, except:
   - running the scripts and commands named above;
-  - writing into `tasks/<task>/check/` and `score.json`.
+  - writing into `tasks/<task>/check/` and `score.json`;
+  - the `evaluation.md` and `score.accepted` that `score.cjs` writes.
 - Do not fix anything, commit, switch branches, push or install.
 - Do not start services the project does not need for the task.
   Example (RAGStation; replace): do not start Docker or Chroma.

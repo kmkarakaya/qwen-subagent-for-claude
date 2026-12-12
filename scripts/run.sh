@@ -8,8 +8,8 @@
 # Output in tasks/<task>/: run.log, status.txt, git-before.txt, git-after.txt, effort.txt, session-<id>.jsonl.
 # A re-run first moves the previous run's files to tasks/<task>/previous-runs/<time>/.
 set -u
-task="${1:?usage: run.sh <task>}"
 [ $# -eq 1 ] || { echo "usage: run.sh <task> (runs have no turn or time limit; drop the extra arguments)" >&2; exit 2; }
+task="$1"
 case "$task" in *[!A-Za-z0-9-]*|"") echo "bad task name" >&2; exit 2;; esac
 
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen

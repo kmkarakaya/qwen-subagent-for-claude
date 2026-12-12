@@ -1,3 +1,0 @@
-mode=code
-base=qwen/2026-12-11-tailwind4-layers
-branch=qwen/2026-12-11-tailwind4-focus

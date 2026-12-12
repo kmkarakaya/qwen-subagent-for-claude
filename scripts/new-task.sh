@@ -6,10 +6,11 @@
 #                  (the working tree must be clean; Qwen never switches branches itself).
 # Prints the task name. Claude then fills in prompt.md and runs run.sh. Run it in Git Bash.
 set -u
-slug="${1:?usage: new-task.sh <slug> [--code <base-branch>]}"
+{ [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = "--code" ]; }; } || { echo "usage: new-task.sh <slug> [--code <base-branch>]" >&2; exit 2; }
+slug="$1"
 case "$slug" in *[!a-z0-9-]*|"") echo "slug: lower case letters, digits and - only" >&2; exit 2;; esac
 mode="review"; base=""
-if [ "${2:-}" = "--code" ]; then mode="code"; base="${3:?--code needs a base branch}"; fi
+if [ "${2:-}" = "--code" ]; then mode="code"; base="$3"; fi
 
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen
 repo="$(cd "$dir/../.." && pwd)"

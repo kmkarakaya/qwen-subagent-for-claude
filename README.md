@@ -130,29 +130,17 @@ The one-prompt install does these three steps and more: it adapts the setup to t
 `PROJECT` block, the rule examples) and to the machine (the model endpoint, the key), and proves the
 install with a smoke test. See `INSTALL.md`.
 
-### What this repository carries from our project
+### It starts empty
 
-Beside the machinery, the repository carries the author's results: `INDEX.md` (one row per task) and one
-folder per task under `tasks/` — the full example task `2026-12-11-tailwind4-focus` and the
-`evaluation.md` of the others, which `INDEX.md` links to. They are a record of what the setup did on the author's
-project, not part of how it works.
-
-In your setup they behave like this: `index.sh`, which `run.sh` runs at the end of every task,
-rebuilds `INDEX.md` from the folders in your `tasks/`. Your first run adds your task's row and keeps
-rows for these folders: the evaluation-only ones become empty rows, and the example task
-shows "⚠ not accepted", because its findings point at files of the author's repository that do not
-exist in yours — and rebuilding overwrites the shipped `evaluation.md` with that error list.
-
-To get rid of them: delete the `tasks/2026-12-*` folders (`INSTALL.md` step S8 lists them with git). `INDEX.md` then comes back with only
-your tasks on the next run. If you want to keep the example for reading, move it somewhere outside
-`tasks/` (for example into `docs/`); `index.sh` only looks at `tasks/`. `INSTALL.md` makes this
-deletion a step of the install, so a reader who follows it never sees the stale rows.
+The repository ships no task data: `tasks/` holds only `NEXT.md`, and `INDEX.md` is an empty table.
+`index.sh`, which `run.sh` runs at the end of every task, fills it with your tasks. The author's results
+are summarised under "Our results" below.
 
 ## Adapting it to your project
 
 The setup ships with the values of the project it was built on (a TypeScript / Express ESM backend, npm,
 `node:test`, SQLite and Chroma). They are examples, kept on purpose so you can see what to write for
-your own project. Five places hold them, and `INSTALL.md` S3 walks through all five:
+your own project. Five places hold them, and `INSTALL.md` S2 and S3 walk through all five:
 
 1. **`scripts/lib.cjs`, the `PROJECT` block at the top.** Every project-specific value the scripts use:
    the files a task must never commit (`forbidden`), the commands the checks run (`commands` — any
@@ -178,22 +166,13 @@ Apart from the `PROJECT` block it reads, `scripts/` is the same for every projec
 
 ## Our results
 
-The full table is in [INDEX.md](INDEX.md): one row per task, with the run, the tokens, the effort, the
-tests, the score, the decision, the confidence and the checker's verdict. Every number in it comes from a
-script.
-
-A complete example is the task
-[`tasks/2026-12-11-tailwind4-focus`](tasks/2026-12-11-tailwind4-focus): the brief
-([`prompt.md`](tasks/2026-12-11-tailwind4-focus/prompt.md)), Qwen's
-[`report.md`](tasks/2026-12-11-tailwind4-focus/report.md), the generated
-[`evaluation.md`](tasks/2026-12-11-tailwind4-focus/evaluation.md) (97.5 / 100, accepted with minor
-fixes), and the raw measurements behind it (`score.json`, `checks.txt`, `effort.txt`, `status.txt`).
-That task asked Qwen to settle a disagreement between two earlier reports about a CSS cascade change and
-to fix it with a test that fails without the fix.
+The figures below come from the author's own `INDEX.md` (one row per task, with the run, the tokens, the
+effort, the tests, the score, the decision, the confidence and the checker's verdict; every number in it
+comes from a script). It is not shipped: your `INDEX.md` holds your tasks.
 
 Over its first six tasks, on RAGStation's code, Qwen worked about 231 minutes and averaged about 86.6 out
-of 100, with the tests passing in every one of them (about 1000 tests). The three later tasks built this
-repository itself; [INDEX.md](INDEX.md) has every row. Three things worth knowing:
+of 100, with the tests passing in every one of them (about 1000 tests). The four later tasks built this
+repository itself. Three things worth knowing:
 
 - **The checker caught a real bug the tests missed.** In the Tailwind v4 upgrade Qwen's report claimed
   the styles were fine. The checker found that Tailwind 4 puts rules into `@layer`, so an unlayered rule
@@ -240,15 +219,15 @@ Two different costs, and the repository answers them in two different places.
 **The setup cost is a one-off, and we paid it.** `opus-cost.cjs` measures what building and changing the
 setup itself cost in cloud tokens (`tasks/opus-other.txt`): on 2026-12-12 about 57 M tokens read
 over 276 model calls and 45 minutes of model time, more than the checking and orchestration of all ten
-tasks in the table together (about 34 M). You do not pay it: it is the reason this repository exists — you take a
+tasks in the table together (about 35 M). You do not pay it: it is the reason this repository exists — you take a
 setup that already works instead of paying for it again.
 
-**The cost per task is what moved to the local model**, at the bottom of [INDEX.md](INDEX.md), under the
-six assumptions it rests on: without Qwen, Opus plans, **Sonnet writes the code** and Sonnet reviews it,
+**The cost per task is what moved to the local model**, at the bottom of `INDEX.md` (the author's
+figures below; yours computes it for your tasks), under the six assumptions it rests on: without Qwen, Opus plans, **Sonnet writes the code** and Sonnet reviews it,
 and Sonnet would need about as many tokens for a task as Qwen did (not measured; the section says how it
 could be). Under those assumptions every token Qwen used is a token the cloud would have spent. Over the
-ten tasks of 2026-12-10 to 2026-12-12 the cloud side read about 34 M tokens and Qwen read the other
-211 M: **87% of the cached reads, 59% of the new reads and 81% of the written tokens (217 k cloud, 935 k local) moved
+ten tasks of 2026-12-10 to 2026-12-12 the cloud side read about 35 M tokens and Qwen read the other
+211 M: **86% of the cached reads, 59% of the new reads and 81% of the written tokens (223 k cloud, 934 k local) moved
 to the local model**, written being the expensive kind and the one that is really work. The work itself
 averaged 88.44 out of 100 (7 accepted with minor fixes, 3 major revision required), the checker's verdict
 was `TRUSTED` or `TRUSTED WITH NOTES` in 8 of the 10 tasks (`NOT TRUSTED` in 2), and every test the

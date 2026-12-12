@@ -1,23 +1,9 @@
 # What this setup writes when you use it, and what stays private to your machine.
-# Tracked on purpose: the docs, the scripts, INDEX.md, tasks/NEXT.md, the example task and the
-# evaluation.md files INDEX.md links to.
+# Tracked on purpose: the docs, the scripts, INDEX.md (shipped as an empty table) and tasks/NEXT.md.
 
-# Every task folder is yours: its brief, its report, its transcripts, its score. Of each task only
-# the evaluation.md INDEX.md links to is tracked, and of the example task the README links to, the
-# files below. NEXT.md is tracked: Qwen reads it to find the task. In your own setup you can delete
-# the author's task folders (INSTALL.md, step S8).
-tasks/*/*
-!tasks/*/evaluation.md
-!tasks/2026-12-11-tailwind4-focus/prompt.md
-!tasks/2026-12-11-tailwind4-focus/report.md
-!tasks/2026-12-11-tailwind4-focus/score.json
-!tasks/2026-12-11-tailwind4-focus/checks.txt
-!tasks/2026-12-11-tailwind4-focus/status.txt
-!tasks/2026-12-11-tailwind4-focus/effort.txt
-!tasks/2026-12-11-tailwind4-focus/task.txt
-!tasks/2026-12-11-tailwind4-focus/check.txt
-!tasks/2026-12-11-tailwind4-focus/git-before.txt
-!tasks/2026-12-11-tailwind4-focus/git-after.txt
+# Every task folder is yours: its brief, its report, its transcripts, its score. NEXT.md is tracked:
+# Qwen reads it to find the task.
+tasks/*/
 tasks/*.txt
 
 # The run lock (run.sh, new-task.sh, stall-watch.sh) and the transcript copies it makes.
