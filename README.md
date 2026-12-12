@@ -238,24 +238,24 @@ The lessons, in order:
 Two different costs, and the repository answers them in two different places.
 
 **The setup cost is a one-off, and we paid it.** The infrastructure row of [INDEX.md](INDEX.md) counts
-what building and changing the setup itself cost in cloud tokens: on 2026-12-12 about 50 M tokens read
-over 251 model calls and 41 minutes of model time, more than the checking and orchestration of all nine
-tasks in the table together (about 31 M). You do not pay it: it is the reason this repository exists — you take a
+what building and changing the setup itself cost in cloud tokens: on 2026-12-12 about 57 M tokens read
+over 276 model calls and 45 minutes of model time, more than the checking and orchestration of all ten
+tasks in the table together (about 34 M). You do not pay it: it is the reason this repository exists — you take a
 setup that already works instead of paying for it again.
 
 **The cost per task is what moved to the local model**, at the bottom of [INDEX.md](INDEX.md), under the
 six assumptions it rests on: without Qwen, Opus plans, **Sonnet writes the code** and Sonnet reviews it,
 and Sonnet would need about as many tokens for a task as Qwen did (not measured; the section says how it
 could be). Under those assumptions every token Qwen used is a token the cloud would have spent. Over the
-nine tasks of 2026-12-10 to 2026-12-12 the cloud side spent about 31 M tokens, and Qwen did the other
-201 M on top of it: **87% of the cached reads, 60% of the new reads and 82% of the written tokens moved
+ten tasks of 2026-12-10 to 2026-12-12 the cloud side read about 34 M tokens and Qwen read the other
+211 M: **87% of the cached reads, 59% of the new reads and 81% of the written tokens (217 k cloud, 935 k local) moved
 to the local model**, written being the expensive kind and the one that is really work. The work itself
-averaged 87.29 out of 100 (6 accepted with minor fixes, 3 major revision required), the checker's verdict
-was `TRUSTED` or `TRUSTED WITH NOTES` in 7 of the 9 tasks (`NOT TRUSTED` in 2), and every test the
-checks ran passed (6027 / 6027). Two cautions, both stated under that table: it is an upper bound, and
+averaged 88.44 out of 100 (7 accepted with minor fixes, 3 major revision required), the checker's verdict
+was `TRUSTED` or `TRUSTED WITH NOTES` in 8 of the 10 tasks (`NOT TRUSTED` in 2), and every test the
+checks ran passed (6039 / 6039). Two cautions, both stated under that table: it is an upper bound, and
 tokens of different models and kinds are not equal in value, so it compares amounts of work, not money.
 
-It has matured. The evidence is nine real tasks (the last three built this repository), the faults found and fixed along the way (the step limit,
+It has matured. The evidence is ten real tasks (the last four built this repository), the faults found and fixed along the way (the step limit,
 model-written numbers, the forgotten report reminder, the over-restrictive first version), and scripts
 that refuse a judgement contradicting their own measurements.
 

@@ -91,7 +91,7 @@ function quality(tasksDir, rows) {
   return { scored: scores.length, average, decisions, verdicts, pass, total, tested };
 }
 
-const k = (n) => (Math.abs(n) >= 1000 ? Math.round(n / 1000) + "k" : String(n));
+const k = (n) => (Math.abs(n) >= 1000 ? Math.round(n / 1000).toLocaleString("en-US") + "k" : String(n));
 const total = (rows, side) => Object.fromEntries(KEYS.map((key) => [key, rows.reduce((a, r) => a + (r[side] ? r[side][key] : 0), 0)]));
 // Without Qwen the cloud side does the task itself (assumptions 1, 2, 4): the tokens it spends are the
 // cloud side plus what Qwen spent. The share of that which the local model did is what moved to it.
