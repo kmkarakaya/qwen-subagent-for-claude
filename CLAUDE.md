@@ -10,7 +10,7 @@ you install the setup in another project; see "Adapting it to your project" in t
 **The user's decision (2026-12-10): Qwen develops code in this repo; Claude and Sonnet check it.**
 
 - Qwen runs freely, in yolo mode, with no permission rules, GitHub included.
-- The only rule is a written one: no push and no PRs. Push and PR are Claude's, with the user's OK.
+- The rules are written ones (`docs/RULES.md`): no push and no PRs (push and PR are Claude's, with the user's OK), and write and delete only inside the repository. Nothing enforces them unless Qwen Code runs in its sandbox (README, "Read this first").
 - Do not add restrictions or safety layers. If Qwen breaks something, Claude fixes it (main is protected by the GitHub ruleset anyway).
 
 **The goal of the measuring: Qwen's performance, measured correctly and reproducibly.**

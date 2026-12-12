@@ -9,6 +9,14 @@ and that machine:
 > Clone https://github.com/kmkarakaya/qwen-subagent-for-claude into `.local/qwen`, then read
 > `.local/qwen/INSTALL.md` and install it for this project and this machine.
 
+**Read this first: Qwen runs in yolo mode, with your permissions.** It can write and delete anything
+your user can, outside the project too. In one of our runs a test script computed a wrong clean-up path
+and tried to delete the user's home folder; Windows refused because the folder was in use, and nothing
+was lost. `docs/RULES.md` tells Qwen to write and delete only inside the repository, but that is a
+written rule, not a boundary. For a real boundary run Qwen Code in its sandbox: on Linux
+`tools.executionSandbox` with `"filesystem": "workspace-write"` in `~/.qwen/settings.json`, on macOS
+`--sandbox sandbox-exec`, on Windows `--sandbox docker` (needs Docker). See Qwen Code's sandbox docs.
+
 Prefer to do it by hand, or want to know what Claude is doing? The three steps below and
 [INSTALL.md](INSTALL.md) cover the same ground.
 

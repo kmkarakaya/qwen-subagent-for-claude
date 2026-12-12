@@ -12,6 +12,10 @@ own project's rules; the general rules stay.
   checked out. Stay on it: do not switch, create or delete branches. `scripts/lib.cjs` works out the repo
   root from this file's location, so the path is never hard-coded.
 - **Never push to a remote and never open pull requests.** Claude does that after checking your work, with the user's OK.
+- **Write and delete only inside this repository** (and inside another folder only when the brief names
+  it). Put temporary files and folders in your task folder, `.local/qwen/tasks/<task>/tmp/`, never in the
+  system temp folder or the home folder. Before you delete a path built from a variable (`rm -rf`,
+  `fs.rmSync`, `shutil.rmtree`), check that it is not empty and that it lies inside the repository.
 - Follow the project's conventions, which are written down for agents in the repository's own agent brief
   (usually the root `CLAUDE.md`, sometimes `AGENTS.md`). Read them before you change code, and follow what
   they say, not what you assume.

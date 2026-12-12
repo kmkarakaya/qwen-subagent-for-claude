@@ -7,12 +7,12 @@ You are the installer. A human pasted one prompt into Claude Code, in their own 
 
 This file is that prompt's second half. It tells you what to find out yourself, what to ask the
 human, what to do, and how to check every step. The setup itself is explained in `README.md` (the
-roles, the flow, what ships from the author's project); this file is only about getting it running
+roles, the flow); this file is only about getting it running
 here. Work in the project's repository root unless a step says otherwise.
 
 **Your own rules while installing:**
 
-- Never push anything, to any remote, in any repository. The setup's one written rule applies to you
+- Never push anything, to any remote, in any repository. The setup's rule against pushing applies to you
   from the first minute.
 - **Never let an API key pass through the chat or your tools.** You write configuration files that
   name a key; the human writes the key's value, with their own hands, into `~/.qwen/.env`. You do not
@@ -49,7 +49,10 @@ Run these and read the results; nothing here needs the human.
    can pass on: give it its own name rather than reusing a common one like `OPENAI_API_KEY` — if that
    name is already set for another service, Qwen Code authenticates against the wrong endpoint and
    fails with a 401 (a real lesson from building this setup).
-3. **Anything the discovery above could not settle:** the test command, the type-check commands, the
+3. **The risk, before anything else.** Tell the human that Qwen runs in yolo mode with their permissions
+   and can write or delete outside the project; `docs/RULES.md` only asks it not to. Point them at the
+   README's "Read this first" paragraph for the sandbox that enforces it on their OS, and let them decide.
+4. **Anything the discovery above could not settle:** the test command, the type-check commands, the
    forbidden-files list. Present what you found and ask for confirmation.
 
 ## The steps
