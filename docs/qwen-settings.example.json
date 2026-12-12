@@ -1,0 +1,40 @@
+{
+  "_read_me": "Example of ~/.qwen/settings.json for this setup. Copy it to ~/.qwen/settings.json and replace the placeholders. It holds no secret: the API key goes in ~/.qwen/.env as an environment variable, and the name of that variable is what goes in envKey. Never commit your real settings file.",
+  "permissions": {
+    "allow": [],
+    "deny": []
+  },
+  "$version": 4,
+  "memory": {
+    "enableManagedAutoMemory": false,
+    "enableManagedAutoDream": false,
+    "enableAutoSkill": false,
+    "enableTeamMemory": false,
+    "enableTeamMemorySync": false
+  },
+  "ui": {
+    "autoModeAcknowledged": true
+  },
+  "modelProviders": {
+    "openai": [
+      {
+        "_comment": "Example (ours; replace): Qwen4-35B-A3B-oQ8e-mtp served by oMLX on a Mac. Any OpenAI-compatible endpoint works: put its URL in baseUrl and the name of the environment variable that holds its key in envKey.",
+        "id": "<model id your endpoint reports>",
+        "name": "<a name for the panel>",
+        "envKey": "<ENV_VAR_NAME_OF_YOUR_API_KEY>",
+        "baseUrl": "<http://your-endpoint:port/v1>"
+      }
+    ]
+  },
+  "model": {
+    "name": "<model id your endpoint reports>"
+  },
+  "security": {
+    "auth": {
+      "selectedType": "openai"
+    }
+  },
+  "privacy": {
+    "usageStatisticsEnabled": false
+  }
+}

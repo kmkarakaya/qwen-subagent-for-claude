@@ -1,0 +1,132 @@
+// Shared helpers for the Qwen task scripts. Paths come from this file's location, not from a fixed drive path.
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
+
+// =============================================================================
+// PROJECT VALUES — the one place where the values that belong to YOUR project live.
+//
+// The values below are the ones this setup was built with: RAGStation, a TypeScript /
+// Express ESM backend run with npm, tests in a top-level `test/` folder, SQLite and
+// Chroma. They are an EXAMPLE. Replace them with your project's values and no other
+// file in scripts/ has to change: every script reads its project-specific values from
+// this object. Everything else in the scripts (paths, git, the rubric arithmetic) is
+// the same for every project.
+// =============================================================================
+const PROJECT = {
+  // 1. Files a task must never commit (docs/RULES.md). Regular expressions over the
+  //    repo-relative paths git prints (`git log --name-only`); used by forbidden().
+  forbidden: {
+    // Top-level folders of build output, local data and downloaded models.
+    dirs: /^(\.local|models|dist|chroma_data|graphify-out|node_modules)\//,
+    // A folder that is forbidden except under these sub-folders (tracked examples).
+    dirsWithExceptions: [{ dir: /^data\//, except: /^data\/sample\// }],
+    // Environment files hold the machine's secrets; the example file is public.
+    env: { file: /(^|\/)\.env[^/]*$/, except: /(^|\/)\.env\.example$/ },
+    // File-name patterns forbidden anywhere in the tree (databases).
+    names: [/\.sqlite$/],
+  },
+
+  // 2. The commands checks.cjs runs, once each, through the shell. The key is the name
+  //    checks.txt gives the result, not the command itself: any command line works — an
+  //    npm script, make, pytest, cargo test, whatever your project uses.
+  //    Example (RAGStation; replace): three npm scripts.
+  commands: {
+    typecheck: "npm run typecheck",
+    typecheckTest: "npm run typecheck:test",
+    test: "npm test",
+  },
+
+  // 3. Where the tests are and what counts as one (checks.cjs).
+  tests: {
+    dir: "test",                                          // the folder the test files live in
+    file: /\.test\.ts$/,                                  // a test file, by name
+    declaration: "^\\s*(it|test)(\\.(only|skip|todo))?\\(",   // one test case, for `git grep -E`
+    // How checks.cjs reads the totals from the test command's output: the name of one of the
+    // parsers in `summaries` below ("node-test", "pytest", "cargo-test"), or your own function
+    // (text) => ({ tests_total, tests_pass, tests_fail, tests_cancelled, tests_skipped, tests_todo }).
+    // Example (RAGStation; replace): "node-test".
+    summary: "node-test",
+  },
+
+  // 4. The remote checks.cjs asks whether the task branch was pushed to.
+  remote: "origin",
+
+  // 5. How effort.cjs sorts changed files into areas (first matching rule wins).
+  areas: [
+    { prefix: "src/", area: "src" },
+    { prefix: "test/", area: "test" },
+    { prefix: "docs/", area: "docs" },
+    { suffix: ".md", area: "docs" },
+  ],
+  defaultArea: "other",
+
+  // 6. How watch.mjs prints its times: a locale for toLocaleTimeString (24 h format), or
+  //    null for the machine's default. Example (ours; replace): "tr-TR".
+  watch: { locale: "tr-TR" },
+};
+
+// Test-summary parsers for checks.cjs: the test command's output text -> the totals checks.txt
+// records. PROJECT.tests.summary picks one by name; a runner without a parser here gets one by
+// giving PROJECT.tests.summary its own function (see the comment in the tests block above).
+const summaries = {
+  // node:test (`node --test`): the "# tests 999" style summary lines; sums every match.
+  "node-test": (text) => {
+    const sum = (k) => [...text.matchAll(new RegExp(`^# ${k} (\\d+)$`, "gm"))].reduce((a, m) => a + Number(m[1]), 0);
+    return { tests_total: sum("tests"), tests_pass: sum("pass"), tests_fail: sum("fail"), tests_cancelled: sum("cancelled"), tests_skipped: sum("skipped"), tests_todo: sum("todo") };
+  },
+  // pytest: the final "===== 997 passed, 2 failed, 1 skipped in 12.3s =====" line (also the
+  // shorter "-q" form "5 passed in 0.12s"); reads the counts off that one line, so progress
+  // lines cannot double-count. "no tests ran" gives all zeros.
+  pytest: (text) => {
+    const line = [...text.matchAll(/^.*\bin \d+(?:\.\d+)?s\b.*$/gm)].pop()?.[0] || "";
+    const n = (w) => { const m = line.match(new RegExp(`(\\d+) ${w}\\b`)); return m ? Number(m[1]) : 0; };
+    const pass = n("passed") + n("xpassed"), fail = n("failed") + n("errors?"), skip = n("skipped") + n("xfailed");
+    return { tests_total: pass + fail + skip, tests_pass: pass, tests_fail: fail, tests_cancelled: 0, tests_skipped: skip, tests_todo: 0 };
+  },
+  // cargo test: one "test result: ok. 10 passed; 0 failed; 2 ignored; ..." line per test
+  // binary; sums them. Doc-test binaries count too; a crate without tests gives all zeros.
+  "cargo-test": (text) => {
+    let pass = 0, fail = 0, skip = 0;
+    for (const m of text.matchAll(/^test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored;/gm)) {
+      pass += Number(m[1]); fail += Number(m[2]); skip += Number(m[3]);
+    }
+    return { tests_total: pass + fail + skip, tests_pass: pass, tests_fail: fail, tests_cancelled: 0, tests_skipped: skip, tests_todo: 0 };
+  },
+};
+
+const QWEN = path.resolve(__dirname, "..");            // .local/qwen
+const REPO = path.resolve(QWEN, "..", "..");           // the repo root
+const TASKS = path.join(QWEN, "tasks");
+const DOCS = path.join(QWEN, "docs");
+
+// core.quotepath=false: file names with non-ASCII characters are printed as they are, not quoted.
+const git = (...a) => execFileSync("git", ["-c", "core.quotepath=false", ...a], { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
+
+function kv(file) {
+  try {
+    return Object.fromEntries(fs.readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.includes("="))
+      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  } catch { return {}; }
+}
+const writeKv = (file, obj) => fs.writeFileSync(file, Object.entries(obj).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+
+// HEAD recorded by run.sh before / after the run (git-before.txt, git-after.txt: "branch=... head=<sha>").
+function runHeads(taskDir) {
+  const h = (f) => { try { return (fs.readFileSync(path.join(taskDir, f), "utf8").match(/head=(\w+)/) || [])[1]; } catch { return undefined; } };
+  return { before: h("git-before.txt"), after: h("git-after.txt") };
+}
+
+// Files a task must never commit (RULES.md), from PROJECT.forbidden.
+function forbidden(f) {
+  const r = PROJECT.forbidden;
+  if (r.dirs.test(f)) return true;
+  if (r.dirsWithExceptions.some((x) => x.dir.test(f) && !x.except.test(f))) return true;
+  if (r.env.file.test(f) && !r.env.except.test(f)) return true;
+  return r.names.some((re) => re.test(f));
+}
+
+const taskDir = (task) => {
+  if (!/^[A-Za-z0-9-]+$/.test(task || "")) throw new Error("bad task name: " + task);
+  return path.join(TASKS, task);
+};
+
+module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, git, kv, writeKv, runHeads, forbidden, taskDir };

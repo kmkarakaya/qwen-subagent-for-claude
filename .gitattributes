@@ -1,0 +1,7 @@
+# Line endings. Everything is stored with LF and checked out with LF, on every platform and whatever
+# core.autocrlf says: the scripts run under bash and node, and a CRLF working copy breaks the
+# multi-line edits the install (INSTALL.md) and every task makes to lib.cjs and the docs.
+* text=auto eol=lf
+# The .sh scripts on their own, because that is where it broke first: bash reads a trailing \r as part
+# of the last word of a line and fails.
+*.sh text eol=lf
