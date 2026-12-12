@@ -237,8 +237,8 @@ The lessons, in order:
 
 Two different costs, and the repository answers them in two different places.
 
-**The setup cost is a one-off, and we paid it.** The infrastructure row of [INDEX.md](INDEX.md) counts
-what building and changing the setup itself cost in cloud tokens: on 2026-12-12 about 57 M tokens read
+**The setup cost is a one-off, and we paid it.** `opus-cost.cjs` measures what building and changing the
+setup itself cost in cloud tokens (`tasks/opus-other.txt`): on 2026-12-12 about 57 M tokens read
 over 276 model calls and 45 minutes of model time, more than the checking and orchestration of all ten
 tasks in the table together (about 34 M). You do not pay it: it is the reason this repository exists — you take a
 setup that already works instead of paying for it again.

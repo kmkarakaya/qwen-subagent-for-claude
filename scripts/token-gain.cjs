@@ -26,8 +26,8 @@
 //   Quality tasks/<task>/score.json      (score.cjs, through score.evaluate: the score and the decision)
 //           tasks/<task>/check.txt       (Claude, from the checking agent's verdict)
 //           tasks/<task>/checks.txt      (checks.cjs: the tests it ran)
-// The setup's own cost (the infrastructure, shared and unassigned rows of INDEX.md) is not part of the
-// gain: it belongs to building and running the setup, not to any one task.
+// The Opus turns that belong to no single task (building the setup, other talk; tasks/opus-other.txt from
+// opus-cost.cjs) are not part of the gain: they are not any one task's cost.
 const fs = require("fs"), path = require("path");
 const { kv } = require("./lib.cjs");
 const score = require("./score.cjs");
@@ -149,8 +149,8 @@ function section(tasksDir) {
     `  the cheap kind (${pct(local.cached + local.fresh ? local.cached / (local.cached + local.fresh) : null)} of its reading). The written row is the one that says how much was produced.`,
     "- Tokens of different models and of different kinds are not equal in value, so this compares **amounts of",
     "  work, not money**.",
-    "- The setup's own cost (the infrastructure, shared and unassigned rows above) is not part of it: it",
-    "  belongs to building and running the setup, not to any one task.",
+    "- Opus turns that belong to no single task (building and changing the setup, other talk in the same",
+    "  sessions) are not part of it: they are not any one task's cost.",
     "- Where the numbers come from:",
     "  - **Qwen** — `status.txt`, which run.sh writes from Qwen Code's usage record: cached read = `cached_tokens`,",
     "    new read = `input_tokens` − `cached_tokens`, written = `output_tokens`. `input_tokens` is the whole prompt",
