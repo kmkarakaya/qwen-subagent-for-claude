@@ -75,7 +75,7 @@ One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under 
 | Role                   | Who                                                                            | Does                                                                                                                                                                                             | Does not                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | Planner / orchestrator | Claude (Claude Code)                                                           | Opens the task, writes a short English brief (checklist items `C1`, `C2`, ... plus traps), launches the run, reads the diff itself, summarises for you, pushes and opens the PR with your OK | Does not intervene while Qwen works, and spends no tokens on it                              |
-| Implementer            | Qwen Code, against a local model                                               | Writes the code on its own branch `qwen/<task>`, commits each step, runs the tests, writes `report.md`                                                                                       | **Never pushes and never opens a PR** (the one written rule); does not switch branches |
+| Implementer            | Qwen Code, against a local model                                               | Writes the code on its own branch `qwen/<task>`, commits each step, runs the tests, writes `report.md`                                                                                       | **Never pushes and never opens a PR**, and writes and deletes only inside the repository (the two written rules); does not switch branches |
 | Checker                | A checking agent (Sonnet)                                                      | Verifies every claim in the report against the transcript and the code, writes findings with evidence, gives a verdict: `TRUSTED` / `TRUSTED WITH NOTES` / `NOT TRUSTED`                   | **Writes no number at all**: points, totals and the acceptance come from the scripts   |
 | Referee                | The scripts (`checks.cjs`, `score.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score and the decision, and refuse a judgement that contradicts them                                      | Makes no judgement of its own                                                                |
 | Decider                | You                                                                            | Merge, push, release                                                                                                                                                                             | —                                                                                           |
@@ -212,8 +212,8 @@ effort, the tests, the score, the decision, the confidence and the checker's ver
 comes from a script). It is not shipped: your `INDEX.md` holds your tasks.
 
 Over its first six tasks, on RAGStation's code, Qwen worked about 231 minutes and averaged about 86.6 out
-of 100, with the tests passing in every one of them (about 1000 tests). The four later tasks built this
-repository itself. Three things worth knowing:
+of 100, with the tests passing in every one of them (about 1000 tests). Five later tasks built this
+repository itself, and one was a read-only review. Three things worth knowing:
 
 - **The checker caught a real bug the tests missed.** In the Tailwind v4 upgrade Qwen's report claimed
   the styles were fine. The checker found that Tailwind 4 puts rules into `@layer`, so an unlayered rule
@@ -258,24 +258,24 @@ The lessons, in order:
 Two different costs, and the repository answers them in two different places.
 
 **The setup cost is a one-off, and we paid it.** `opus-cost.cjs` measures what building and changing the
-setup itself cost in cloud tokens (`tasks/opus-other.txt`): on 2026-12-12 about 57 M tokens read
-over 276 model calls and 45 minutes of model time, more than the checking and orchestration of all ten
-tasks in the table together (about 35 M). You do not pay it: it is the reason this repository exists — you take a
+setup itself cost in cloud tokens (`tasks/opus-other.txt`): on 2026-12-12 about 58 M tokens read
+over 278 model calls and 45 minutes of model time, more than the checking and orchestration of all twelve
+tasks in the table together (about 41 M). You do not pay it: it is the reason this repository exists — you take a
 setup that already works instead of paying for it again.
 
 **The cost per task is what moved to the local model**, at the bottom of `INDEX.md` (the author's
 figures below; yours computes it for your tasks), under the six assumptions it rests on: without Qwen, Opus plans, **Sonnet writes the code** and Sonnet reviews it,
 and Sonnet would need about as many tokens for a task as Qwen did (not measured; the section says how it
 could be). Under those assumptions every token Qwen used is a token the cloud would have spent. Over the
-ten tasks of 2026-12-10 to 2026-12-12 the cloud side read about 35 M tokens and Qwen read the other
-211 M: **86% of the cached reads, 59% of the new reads and 81% of the written tokens (223 k cloud, 934 k local) moved
+twelve tasks of 2026-12-10 to 2026-12-12 the cloud side read about 41 M tokens and Qwen read the other
+233 M: **86% of the cached reads, 57% of the new reads and 81% of the written tokens (258 k cloud, 1,077 k local) moved
 to the local model**, written being the expensive kind and the one that is really work. The work itself
-averaged 88.44 out of 100 (7 accepted with minor fixes, 3 major revision required), the checker's verdict
-was `TRUSTED` or `TRUSTED WITH NOTES` in 8 of the 10 tasks (`NOT TRUSTED` in 2), and every test the
+averaged 88.44 out of 100 over the 10 scored tasks (7 accepted with minor fixes, 3 major revision required), the checker's verdict
+was `TRUSTED` or `TRUSTED WITH NOTES` in 10 of the 12 tasks (`NOT TRUSTED` in 2), and every test the
 checks ran passed (6039 / 6039). Two cautions, both stated under that table: it is an upper bound, and
 tokens of different models and kinds are not equal in value, so it compares amounts of work, not money.
 
-It has matured. The evidence is ten real tasks (the last four built this repository), the faults found and fixed along the way (the step limit,
+It has matured. The evidence is twelve real tasks (five of them built this repository), the faults found and fixed along the way (the step limit,
 model-written numbers, the forgotten report reminder, the over-restrictive first version), and scripts
 that refuse a judgement contradicting their own measurements.
 
