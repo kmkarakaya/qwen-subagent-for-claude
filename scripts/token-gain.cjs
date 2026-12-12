@@ -126,9 +126,10 @@ function section(tasksDir) {
     "| Kind of token | Cloud without Qwen (estimate) | Cloud with Qwen (measured) | Moved to the local model |",
     "|---|---:|---:|---:|");
   for (const key of KEYS) L.push(`| ${LABEL[key]} | ${k(local[key] + cloud[key])} | ${k(cloud[key])} | ${pct(share(local, cloud, key))} |`);
-  L.push("", "“Cloud without Qwen” is the measured cloud side added to Qwen's own tokens (assumptions 1, 2,",
-    "4 and 5); “cloud with Qwen” is the measured cloud side alone. The last column is the share of the first",
-    "that the local model did. A task with one side unmeasured is left out of these totals.", "");
+  L.push("",
+    "“Cloud without Qwen” is the measured cloud side added to Qwen's own tokens (assumptions 1, 2, 4 and 5);",
+    "“cloud with Qwen” is the measured cloud side alone. The last column is the share of the first that the",
+    "local model did. A task with one side unmeasured is left out of these totals.", "");
   L.push(`### How good the local work was (${q.scored} scored, ${q.tested} with tests, ${rows.length} tasks)`, "",
     "| Figure | Value |", "|---|---|",
     `| Average score, out of 100 | ${q.average == null ? DASH : q.average} (${q.scored} tasks) |`,
@@ -144,8 +145,6 @@ function section(tasksDir) {
     `share of the first that moved to the local model. ${DASH} = not measured: the task's files do not carry`,
     "that side. Such a task is in this table and out of the totals above.", "");
   L.push("Notes:", "",
-    "- The totals and the “Moved” column cover the tasks that have both sides measured; every other task is",
-    `  listed with ${DASH} and left out of them (${counted.length} of ${rows.length}).`,
     "- The cached-read share is the largest because almost all of what the local model read is cache reads,",
     `  the cheap kind (${pct(local.cached + local.fresh ? local.cached / (local.cached + local.fresh) : null)} of its reading). The written row is the one that says how much was produced.`,
     "- Tokens of different models and of different kinds are not equal in value, so this compares **amounts of",
