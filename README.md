@@ -39,15 +39,46 @@ cloud models do a fraction of it, and only where it is worth paying for.
 This is not a toy setup. Code Qwen wrote passed review and shipped: a Tailwind CSS v4 upgrade reached a
 public release.
 
+## What you see after every task
+
+One table, `INDEX.md`, rebuilt after every run, puts the two things you want to know side by side:
+
+- **What it cost:** Qwen's tokens and tool calls, the checker's and the planner's cloud tokens, split
+  into cached reads, new reads and written tokens, and the share of the work that moved to the local
+  model. [scripts/token-gain.cjs](scripts/token-gain.cjs) computes that share and the assumptions it
+  rests on; see [Cost](#cost).
+- **How good the work was:** a score out of 100, an acceptance decision and the checker's verdict. A
+  Sonnet checker ([docs/CHECK.md](docs/CHECK.md)) grades the work against an open rubric
+  ([docs/RUBRIC.md](docs/RUBRIC.md): six weighted dimensions, from plan adherence to scope control, and
+  20 criteria). Every judgement needs evidence, and `score.cjs` computes the score and refuses a
+  judgement that contradicts the measured tests.
+
+Each task also gets an `evaluation.md` with the score criterion by criterion and the evidence behind it,
+so you can see why a task got its number, not just the number.
+
+One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under [Our results](#our-results)
+(the table has 20 columns; here as a list):
+
+| Column | Value |
+|---|---|
+| Run | finished in 23 min, report complete |
+| Qwen (local) | 150 model calls, 18,220k tokens read / 103k written, 99% from the cache |
+| Effort | 2 commits, 3 files, +230 / −111 / ~88 lines |
+| Tests | 998 / 998 passed |
+| Score | 86.83 out of 100: Accepted with Minor Fixes, confidence High |
+| Check verdict | TRUSTED WITH NOTES |
+| Check (Sonnet, cloud) | 13 model calls, 758k tokens read / 9k written |
+| Orchestration (Opus, cloud) | 13 model calls, 1,928k tokens read / 7k written |
+
 ## The roles
 
-| Role | Who | Does | Does not |
-|---|---|---|---|
-| Planner / orchestrator | Claude (Claude Code) | Opens the task, writes a short English brief (checklist items `C1`, `C2`, ... plus traps), launches the run, reads the diff itself, summarises for you, pushes and opens the PR with your OK | Does not intervene while Qwen works, and spends no tokens on it |
-| Implementer | Qwen Code, against a local model | Writes the code on its own branch `qwen/<task>`, commits each step, runs the tests, writes `report.md` | **Never pushes and never opens a PR** (the one written rule); does not switch branches |
-| Checker | A checking agent (Sonnet) | Verifies every claim in the report against the transcript and the code, writes findings with evidence, gives a verdict: `TRUSTED` / `TRUSTED WITH NOTES` / `NOT TRUSTED` | **Writes no number at all**: points, totals and the acceptance come from the scripts |
-| Referee | The scripts (`checks.cjs`, `score.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score and the decision, and refuse a judgement that contradicts them | Makes no judgement of its own |
-| Decider | You | Merge, push, release | — |
+| Role                   | Who                                                                            | Does                                                                                                                                                                                             | Does not                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Planner / orchestrator | Claude (Claude Code)                                                           | Opens the task, writes a short English brief (checklist items `C1`, `C2`, ... plus traps), launches the run, reads the diff itself, summarises for you, pushes and opens the PR with your OK | Does not intervene while Qwen works, and spends no tokens on it                              |
+| Implementer            | Qwen Code, against a local model                                               | Writes the code on its own branch `qwen/<task>`, commits each step, runs the tests, writes `report.md`                                                                                       | **Never pushes and never opens a PR** (the one written rule); does not switch branches |
+| Checker                | A checking agent (Sonnet)                                                      | Verifies every claim in the report against the transcript and the code, writes findings with evidence, gives a verdict: `TRUSTED` / `TRUSTED WITH NOTES` / `NOT TRUSTED`                   | **Writes no number at all**: points, totals and the acceptance come from the scripts   |
+| Referee                | The scripts (`checks.cjs`, `score.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score and the decision, and refuse a judgement that contradicts them                                      | Makes no judgement of its own                                                                |
+| Decider                | You                                                                            | Merge, push, release                                                                                                                                                                             | —                                                                                           |
 
 Each does the job it is best at: the cheap model does the volume, the expensive ones do little but
 critical work, and nobody guesses a number.
