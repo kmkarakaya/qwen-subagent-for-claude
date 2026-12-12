@@ -95,7 +95,7 @@ const k = (n) => (Math.abs(n) >= 1000 ? Math.round(n / 1000) + "k" : String(n));
 const total = (rows, side) => Object.fromEntries(KEYS.map((key) => [key, rows.reduce((a, r) => a + (r[side] ? r[side][key] : 0), 0)]));
 // Without Qwen the cloud side does the task itself (assumptions 1, 2, 4): the tokens it spends are the
 // cloud side plus what Qwen spent. The share of that which the local model did is what moved to it.
-const share = (local, cloud, key) => (local && cloud) ? local[key] / (local[key] + cloud[key]) : null;
+const share = (local, cloud, key) => (local && cloud && local[key] + cloud[key] > 0) ? local[key] / (local[key] + cloud[key]) : null;
 const pct = (n) => (n == null ? DASH : Math.round(100 * n) + "%");
 const cell = (r, key) => (r.qwen && r.cloud)
   ? `${k(r.qwen[key] + r.cloud[key])} → ${k(r.cloud[key])} (−${Math.round(100 * share(r.qwen, r.cloud, key))}%)` : DASH;
