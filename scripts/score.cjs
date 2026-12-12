@@ -224,8 +224,9 @@ function atCheckedHead(checkedHead) {
 // The sha256 of a score.json this script accepted before (tasks/<task>/score.accepted), or undefined.
 const acceptedHash = (dir) => { try { return kv(path.join(dir, "score.accepted")).score_sha256; } catch { return undefined; } };
 
-function render(dir) {
-  const task = path.basename(dir);
+// The score of one task folder, computed and not written: the computed result plus the files it came from.
+// token-gain.cjs reads a task's score and decision from here, so it must not touch the folder.
+function evaluate(dir) {
   const checks = kv(path.join(dir, "checks.txt")), info = kv(path.join(dir, "task.txt")), { before, after } = runHeads(dir);
   let c;
   let s, text;
@@ -239,6 +240,12 @@ function render(dir) {
     const stable = acceptedHash(dir) === createHash("sha256").update(text).digest("hex") || !atCheckedHead(checks.checked_head);
     c = compute(s, { mode: info.mode, ids: checklistIds(prompt), checks, before, after, stable });
   }
+  return { c, s, text, checks };
+}
+
+function render(dir) {
+  const task = path.basename(dir);
+  const { c, s, text, checks } = evaluate(dir);
   const out = c.errors.length
     ? `# Evaluation: ${task}\n\n**score.json is not accepted; fix it and run \`node .local/qwen/scripts/score.cjs ${task}\`:**\n\n${c.errors.map((e) => "- " + e).join("\n")}\n`
     : markdown(task, s, c, kv(path.join(dir, "effort.txt")), kv(path.join(dir, "status.txt")), checks);
@@ -248,7 +255,7 @@ function render(dir) {
   return c;
 }
 
-module.exports = { compute, render, readRubric, checklistIds };
+module.exports = { compute, evaluate, render, readRubric, checklistIds };
 
 if (require.main === module) {
   let c;
