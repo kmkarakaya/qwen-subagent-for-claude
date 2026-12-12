@@ -1,5 +1,7 @@
 # qwen-subagent-for-claude
 
+**Get more out of your Claude plan.**
+
 ## Install: one prompt
 
 Paste this one prompt into Claude Code in your own project. Claude clones the repository into
