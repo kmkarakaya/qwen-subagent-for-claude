@@ -98,6 +98,11 @@ const REPO = path.resolve(QWEN, "..", "..");           // the repo root
 const TASKS = path.join(QWEN, "tasks");
 const DOCS = path.join(QWEN, "docs");
 
+// How accurate Qwen's report is (check.txt verdict=, computed by report-check.cjs), best first.
+const REPORT_VERDICTS = ["ACCURATE", "MINOR MISTAKES", "SIGNIFICANT MISTAKES", "FALSE RESULTS"];
+// The old scale, which the checker chose by itself before 2026-12-13; still shown for the tasks that have it.
+const OLD_VERDICTS = ["TRUSTED", "TRUSTED WITH NOTES", "NOT TRUSTED"];
+
 // core.quotepath=false: file names with non-ASCII characters are printed as they are, not quoted.
 const git = (...a) => execFileSync("git", ["-c", "core.quotepath=false", ...a], { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 
@@ -129,4 +134,4 @@ const taskDir = (task) => {
   return path.join(TASKS, task);
 };
 
-module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, git, kv, writeKv, runHeads, forbidden, taskDir };
+module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, REPORT_VERDICTS, OLD_VERDICTS, git, kv, writeKv, runHeads, forbidden, taskDir };

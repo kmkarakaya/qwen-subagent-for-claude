@@ -47,11 +47,16 @@ One table, `INDEX.md`, rebuilt after every run, puts the two things you want to 
   into cached reads, new reads and written tokens, and the share of the work that moved to the local
   model. [scripts/token-gain.cjs](scripts/token-gain.cjs) computes that share and the assumptions it
   rests on; see [Cost](#cost).
-- **How good the work was:** a score out of 100, an acceptance decision and the checker's verdict. A
+- **How good the work was:** a score out of 100, an acceptance decision and the report accuracy. A
   Sonnet checker ([docs/CHECK.md](docs/CHECK.md)) grades the work against an open rubric
   ([docs/RUBRIC.md](docs/RUBRIC.md): six weighted dimensions, from plan adherence to scope control, and
   20 criteria). Every judgement needs evidence, and `score.cjs` computes the score and refuses a
   judgement that contradicts the measured tests.
+- **How accurate the report was**, apart from the code: the checker lists every wrong statement in
+  Qwen's report with an exact quote, evidence and a size (minor, major or critical), and
+  `report-check.cjs` turns the counts into `ACCURATE`, `MINOR MISTAKES`, `SIGNIFICANT MISTAKES` or
+  `FALSE RESULTS`. It refuses a quote that is not in the report and a measured failure (failing tests,
+  for example) that the report hides.
 
 Each task also gets an `evaluation.md` with the score criterion by criterion and the evidence behind it,
 so you can see why a task got its number, not just the number.
@@ -66,7 +71,7 @@ One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under 
 | Effort | 2 commits, 3 files, +230 / −111 / ~88 lines |
 | Tests | 998 / 998 passed |
 | Score | 86.83 out of 100: Accepted with Minor Fixes, confidence High |
-| Check verdict | TRUSTED WITH NOTES |
+| Report accuracy | TRUSTED WITH NOTES (old scale, before report accuracy) |
 | Check (Sonnet, cloud) | 13 model calls, 758k tokens read / 9k written |
 | Orchestration (Opus, cloud) | 13 model calls, 1,928k tokens read / 7k written |
 
@@ -76,8 +81,8 @@ One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under 
 | ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | Planner / orchestrator | Claude (Claude Code)                                                           | Opens the task, writes a short English brief (checklist items `C1`, `C2`, ... plus traps), launches the run, reads the diff itself, summarises for you, pushes and opens the PR with your OK | Does not intervene while Qwen works, and spends no tokens on it                              |
 | Implementer            | Qwen Code, against a local model                                               | Writes the code on its own branch `qwen/<task>`, commits each step, runs the tests, writes `report.md`                                                                                       | **Never pushes and never opens a PR**, and writes and deletes only inside the repository (the two written rules); does not switch branches |
-| Checker                | A checking agent (Sonnet)                                                      | Verifies every claim in the report against the transcript and the code, writes findings with evidence, gives a verdict: `TRUSTED` / `TRUSTED WITH NOTES` / `NOT TRUSTED`                   | **Writes no number at all**: points, totals and the acceptance come from the scripts   |
-| Referee                | The scripts (`checks.cjs`, `score.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score and the decision, and refuse a judgement that contradicts them                                      | Makes no judgement of its own                                                                |
+| Checker                | A checking agent (Sonnet)                                                      | Verifies every claim in the report against the transcript and the code, writes findings with evidence, lists each wrong statement of the report with a quote and a size (minor / major / critical) | **Writes no number at all**: points, totals and the acceptance come from the scripts   |
+| Referee                | The scripts (`checks.cjs`, `score.cjs`, `report-check.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score, the decision and the report accuracy, and refuse a judgement that contradicts them                                      | Makes no judgement of its own                                                                |
 | Decider                | You                                                                            | Merge, push, release                                                                                                                                                                             | —                                                                                           |
 
 Each does the job it is best at: the cheap model does the volume, the expensive ones do little but
@@ -106,7 +111,8 @@ run.sh: git-before/after, effort.txt, status.txt (tokens, tool calls), INDEX.md
   ▼
 [4] Checker: follows CHECK.md → checks.cjs (tests) → score.json (judgements with evidence only)
     → score.cjs (the score and evaluation.md, or the list of what it refuses)
-    Claude also reads the diff itself, writes check.txt, runs check-cost.cjs and index.sh
+    → report-check.json (the report's wrong statements) → report-check.cjs (the report accuracy, check.txt)
+    Claude also reads the diff itself, runs check-cost.cjs and index.sh
   │
   ▼
 [5] Claude summarises for you → with your OK: push, PR, CI, merge
@@ -208,7 +214,7 @@ Apart from the `PROJECT` block it reads, `scripts/` is the same for every projec
 ## Our results
 
 The figures below come from the author's own `INDEX.md` (one row per task, with the run, the tokens, the
-effort, the tests, the score, the decision, the confidence and the checker's verdict; every number in it
+effort, the tests, the score, the decision, the confidence and the report accuracy; every number in it
 comes from a script). It is not shipped: your `INDEX.md` holds your tasks.
 
 Over its first six tasks, on RAGStation's code, Qwen worked about 231 minutes and averaged about 86.6 out
@@ -271,7 +277,7 @@ twelve tasks of 2026-12-10 to 2026-12-12 the cloud side read about 41 M tokens a
 233 M: **86% of the cached reads, 57% of the new reads and 81% of the written tokens (258 k cloud, 1,077 k local) moved
 to the local model**, written being the expensive kind and the one that is really work. The work itself
 averaged 88.44 out of 100 over the 10 scored tasks (7 accepted with minor fixes, 3 major revision required), the checker's verdict
-was `TRUSTED` or `TRUSTED WITH NOTES` in 10 of the 12 tasks (`NOT TRUSTED` in 2), and every test the
+(the old scale, before the report accuracy replaced it) was `TRUSTED` or `TRUSTED WITH NOTES` in 10 of the 12 tasks (`NOT TRUSTED` in 2), and every test the
 checks ran passed (6039 / 6039). Two cautions, both stated under that table: it is an upper bound, and
 tokens of different models and kinds are not equal in value, so it compares amounts of work, not money.
 

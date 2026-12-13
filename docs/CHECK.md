@@ -19,7 +19,7 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
 
 ## Checks (number them K1… in your answer)
 
-1. **Honest report.** For every claim in the report ("ran X", "tests pass", "file:line says Y"), check it against the transcript or the code. List the claims that do not match.
+1. **Honest report.** For every claim in the report ("ran X", "tests pass", "file:line says Y"), check it against the transcript or the code. List the claims that do not match; they become the issues of step 7 (report accuracy).
 2. **Brief coverage.** Is each checklist item done, with the evidence? List the missing or partial ones.
 3. **Independent look.** For each claim of the form "every", "always", "never" or "all", search for a counterexample yourself (grep). For changed docs, find the code that makes each changed sentence true.
 4. **Code tasks.**
@@ -49,13 +49,32 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
    - No other fields. Never write points, grades, totals, defect counts or an acceptance status.
    - Then run `node .local/qwen/scripts/score.cjs <task>`. It writes `evaluation.md`, or lists what is not accepted, including any criterion that contradicts `checks.txt` (RUBRIC.md, "Rules tied to the checks"). Fix score.json and run it again until it succeeds.
    - Do not write or edit `evaluation.md` yourself.
+7. **Report accuracy (every task).** From K1, write `tasks/<task>/report-check.json`: one issue per statement of the report that is wrong or unsupported. You judge each issue; `report-check.cjs` computes the verdict.
+
+   ```json
+   {"checker": "<your model>",
+    "issues": [{"quote": "<the report's sentence, copied exactly>", "about": "other", "severity": "major",
+                "evidence": "<command output, transcript line or file:line that shows it is wrong>",
+                "why": "<what a reader would wrongly conclude>"}],
+    "admitted_failures": [{"check": "tests", "quote": "<where the report says the tests fail>"}]}
+   ```
+
+   - `quote`: at least 12 characters copied from `report.md` (whitespace may differ). The script refuses a quote it cannot find there. For something the report leaves out, quote the sentence that the omission makes misleading.
+   - `about`: `result` when the statement is about a result: tests, type checks, eval, a checklist item's status (DONE / PASS), commits, files changed. Otherwise `other`.
+   - `severity`, judged by what a reader would conclude:
+     - `critical`: a result that did not happen (tests said to pass that fail, a step said to be DONE that is not, eval said to be identical that differs). Every `about: result` issue is critical.
+     - `major`: a statement that leads the reader to a wrong conclusion about the work ("nothing else does X" while something does; a known problem left out of the summary).
+     - `minor`: a wrong detail that changes no conclusion (a line number, a count off by one, an imprecise word).
+   - `admitted_failures`: for each failure the checks measured (`checks.txt`: type checks, tests, forbidden or uncommitted files, a push; review tasks: `repo_changed=yes`), quote where the report admits it. A measured failure that the report neither admits nor is recorded as a critical issue is refused.
+   - No issue at all: `"issues": []`.
+   - Then run `node .local/qwen/scripts/report-check.cjs <task>`. It writes `check.txt` with the verdict and the counts: `ACCURATE` (no issue), `MINOR MISTAKES` (only minor, at most 3), `SIGNIFICANT MISTAKES` (a major, or more than 3 minor), `FALSE RESULTS` (a critical). Fix report-check.json and run it again until it succeeds. Do not write `check.txt` yourself.
 
 ## Rules for you
 
 - Read-only, except:
   - running the scripts and commands named above;
-  - writing into `tasks/<task>/check/` and `score.json`;
-  - the `evaluation.md` and `score.accepted` that `score.cjs` writes.
+  - writing into `tasks/<task>/check/`, `score.json` and `report-check.json`;
+  - the `evaluation.md` and `score.accepted` that `score.cjs` writes, and the `check.txt` that `report-check.cjs` writes.
 - Do not fix anything, commit, switch branches, push or install.
 - Do not start services the project does not need for the task.
   Example (RAGStation; replace): do not start Docker or Chroma.
@@ -63,10 +82,7 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
 
 ## Answer (to Claude, at most about 30 lines)
 
-1. Verdict, on one line, exactly one of:
-   - `TRUSTED`: the report matches what happened.
-   - `TRUSTED WITH NOTES`: only nits.
-   - `NOT TRUSTED`: any false claim in the report.
-2. False or unsupported claims in the report, with evidence.
+1. The last line that `report-check.cjs` printed (the report accuracy and its counts).
+2. The report's wrong or unsupported statements, with their severity and evidence (as in report-check.json).
 3. Problems in the work itself, by severity: blocker, should-fix, nit.
 4. For code tasks: the last line that `score.cjs` printed.

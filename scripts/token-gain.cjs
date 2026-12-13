@@ -24,19 +24,19 @@
 //           tokens_written. The checking agent is a sub-agent of the same session and opus-cost.cjs skips
 //           sidechains, so the two files do not count the same call twice.
 //   Quality tasks/<task>/score.json      (score.cjs, through score.evaluate: the score and the decision)
-//           tasks/<task>/check.txt       (Claude, from the checking agent's verdict)
+//           tasks/<task>/check.txt       (report-check.cjs, the report accuracy)
 //           tasks/<task>/checks.txt      (checks.cjs: the tests it ran)
 // The Opus turns that belong to no single task (building the setup, other talk; tasks/opus-other.txt from
 // opus-cost.cjs) are not part of the gain: they are not any one task's cost.
 const fs = require("fs"), path = require("path");
-const { kv } = require("./lib.cjs");
+const { kv, REPORT_VERDICTS, OLD_VERDICTS } = require("./lib.cjs");
 const score = require("./score.cjs");
 
 const DASH = "–";                       // a value that was not measured
 const KEYS = ["cached", "fresh", "written"];
 const LABEL = { cached: "Cached read", fresh: "New read", written: "Written" };
 const DECISIONS = ["Accepted", "Accepted with Minor Fixes", "Major Revision Required", "Rejected"];
-const VERDICTS = ["TRUSTED", "TRUSTED WITH NOTES", "NOT TRUSTED"];
+const VERDICTS = [...REPORT_VERDICTS, ...OLD_VERDICTS.map((v) => v + " (old scale)")];
 const num = (v) => (/^\d+$/.test(String(v ?? "")) ? Number(v) : null);
 
 // The three splits of one source, or null when the file does not measure them.
@@ -83,7 +83,8 @@ function quality(tasksDir, rows) {
       decisions.set(r.decision, (decisions.get(r.decision) || 0) + 1);
     }
     const v = kv(path.join(p, "check.txt")).verdict;
-    if (VERDICTS.includes(v)) verdicts.set(v, (verdicts.get(v) || 0) + 1);
+    const shown = REPORT_VERDICTS.includes(v) ? v : OLD_VERDICTS.includes(v) ? v + " (old scale)" : null;
+    if (shown) verdicts.set(shown, (verdicts.get(shown) || 0) + 1);
     const ch = kv(path.join(p, "checks.txt")), tp = num(ch.tests_pass), tt = num(ch.tests_total);
     if (tp != null && tt != null) { pass += tp; total += tt; tested++; }
   }
@@ -119,7 +120,7 @@ function section(tasksDir) {
     "4. Opus planning and orchestration cost the same either way.",
     "5. Every token Qwen used is then a token that would otherwise have been spent in the cloud, so what the",
     "   tables show as moved is an **upper bound**.",
-    "6. The quality of the local work is the score (`docs/RUBRIC.md`), the decision and the check verdict,",
+    "6. The quality of the local work is the score (`docs/RUBRIC.md`), the decision and the report accuracy,",
     "   below. Follow-up tasks that fixed earlier work are tasks of their own in the table, so their cost is",
     "   counted too.", "");
   L.push(`### Where the tokens went (${counted.length} of ${rows.length} tasks)`, "",
@@ -134,7 +135,7 @@ function section(tasksDir) {
     "| Figure | Value |", "|---|---|",
     `| Average score, out of 100 | ${q.average == null ? DASH : q.average} (${q.scored} tasks) |`,
     `| Decision | ${DECISIONS.filter((d) => q.decisions.has(d)).map((d) => `${d} ${q.decisions.get(d)}`).join(" · ") || DASH} |`,
-    `| Check verdict | ${VERDICTS.filter((v) => q.verdicts.has(v)).map((v) => `${v} ${q.verdicts.get(v)}`).join(" · ") || DASH} |`,
+    `| Report accuracy | ${VERDICTS.filter((v) => q.verdicts.has(v)).map((v) => `${v} ${q.verdicts.get(v)}`).join(" · ") || DASH} |`,
     `| Tests the checks ran | ${q.tested ? `${q.pass} / ${q.total} passed` : DASH} (${q.tested} tasks) |`, "",
     "Each figure counts only the tasks that have it: no accepted `score.json`, no verdict in `check.txt` or",
     "no `checks.txt` leaves a task out of that figure, and it is never counted as a zero.", "");
@@ -162,7 +163,7 @@ function section(tasksDir) {
     "    writes**, which are not recorded separately. The checking agent is a sub-agent of the orchestrating",
     "    session and `opus-cost.cjs` skips sidechains, so the two files do not count one call twice.",
     "  - **Quality** — the score and the decision from `score.json` by score.cjs (a score.json that is not",
-    "    accepted counts as no score), the verdict from `check.txt`, the tests from `checks.txt`.");
+    "    accepted counts as no score), the report accuracy from `check.txt`, the tests from `checks.txt`.");
   return L;
 }
 
