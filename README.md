@@ -179,8 +179,9 @@ install with a smoke test. See `INSTALL.md`.
 
 ### It starts empty
 
-The repository ships no task data: `tasks/` holds only `NEXT.md`, and `INDEX.md` is an empty table.
-`index.sh`, which `run.sh` runs at the end of every task, fills it with your tasks. The author's results
+The repository ships no task data: `tasks/` holds only `NEXT.md`, and there is no `INDEX.md` yet.
+`index.sh`, which `run.sh` runs at the end of every task, writes it with your tasks; it is gitignored,
+so updating the setup with `git pull` never touches it. The author's results
 are summarised under "Our results" below.
 
 ## Adapting it to your project

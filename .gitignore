@@ -1,5 +1,5 @@
 # What this setup writes when you use it, and what stays private to your machine.
-# Tracked on purpose: the docs, the scripts, INDEX.md (shipped as an empty table) and tasks/NEXT.md.
+# Tracked on purpose: the docs, the scripts and tasks/NEXT.md.
 
 # Every task folder is yours: its brief, its report, its transcripts, its score. NEXT.md is tracked:
 # Qwen reads it to find the task.
@@ -19,3 +19,7 @@ INDEX.md.tmp
 # score.cjs records the sha256 of the score.json it accepted, so the same score.json gives the same
 # result later. Run output, like the files above.
 score.accepted
+
+# Your tasks in one table: index.sh writes it after every run, so it is yours, like the task folders.
+# Not shipped, so that `git pull` never collides with it.
+INDEX.md

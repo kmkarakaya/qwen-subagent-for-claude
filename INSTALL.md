@@ -87,8 +87,8 @@ git clone https://github.com/kmkarakaya/qwen-subagent-for-claude .local/qwen
 The clone has its own `.git` — that is normal and stays that way; the outer repository must never
 track the files inside it (S6 makes sure).
 
-**Check:** `ls .local/qwen` shows `README.md`, `INSTALL.md`, `CLAUDE.md`, `INDEX.md`, `LICENSE`,
-`docs/`, `scripts/`, `tasks/`.
+**Check:** `ls .local/qwen` shows `README.md`, `INSTALL.md`, `CLAUDE.md`, `LICENSE`, `docs/`,
+`scripts/`, `tasks/`. (`INDEX.md` is not shipped; `index.sh` writes it, first in S11.)
 
 ### S2. Adapt the `PROJECT` block
 
@@ -193,7 +193,13 @@ OpenAI-compatible client expects a non-empty key, so in S5 the human writes any 
 it, for example `none`.
 
 If `~/.qwen/settings.json` already exists, merge those settings into it instead of overwriting — and
-never overwrite a file you have not read. S4 and S5 always use the real `~/.qwen`; there is no setting
+never overwrite a file you have not read. The file is the human's for **every** use of Qwen Code on
+this machine, not only this setup. Besides the model, the example sets `permissions` (empty allow and
+deny lists), `memory` (its features off) and `privacy.usageStatisticsEnabled` (off). Where the
+existing file already has its own values for those, show them to the human and ask which to keep.
+What keeping theirs means: deny rules may still stop some of Qwen's commands (run.sh passes yolo mode
+on the command line, which approves without asking, but a deny rule is a different setting), and
+memory features let one task's notes reach the next, so tasks are no longer measured independently. S4 and S5 always use the real `~/.qwen`; there is no setting
 to point them elsewhere.
 
 **Check** (valid JSON, no placeholder left, `model.name` matches a provider `id`, `envKey` is a
@@ -283,7 +289,7 @@ after the install the project's own tree is not clean — S6 and S7 changed `.gi
 `CLAUDE.md`. Commit those changes in the project's repository (with the human's OK) before the first
 code task, or `new-task.sh --code` refuses with "working tree not clean".
 
-### S10. The final proof — the model answers
+### S10. The model answers
 
 ```bash
 qwen --approval-mode yolo "Reply with exactly: OK" < /dev/null
@@ -293,6 +299,52 @@ qwen --approval-mode yolo "Reply with exactly: OK" < /dev/null
 it shows no secret. If it fails: a 401 means the `envKey` name or the key is wrong (re-check S4/S5
 with the human — do not read the key yourself); a connection error means the `baseUrl` is wrong or
 the server is down.
+
+### S11. The whole chain, once
+
+S10 proved that the model answers. Every real task goes through `run.sh` instead, which also needs the
+run lock, a session id, the usage record Qwen Code writes for that session (the token columns come
+from it), `status.txt` and `INDEX.md`. S11 runs one small read-only task through all of it; it takes
+the model a few minutes.
+
+```bash
+bash .local/qwen/scripts/new-task.sh smoke-run
+```
+
+It prints the task name (`<date>-smoke-run`). Overwrite the `prompt.md` it created in
+`.local/qwen/tasks/<name>/` with this, putting the printed name where it says `<name>`:
+
+```markdown
+# Smoke run of the setup
+
+Task name: `<name>`. Read-only task. Change no tracked file.
+
+## Goal
+
+Prove that the setup runs end to end. Do nothing else.
+
+## Steps / checklist
+
+- **C1.** Run `git status --short` in the repository root and count the lines it prints. Check: the
+  count is in the report. Then add the C1 row to `.local/qwen/tasks/<name>/report.md`.
+```
+
+Then run it (in the background if your shell tool has a time limit; it ends by itself):
+
+```bash
+bash .local/qwen/scripts/run.sh <name>
+cat .local/qwen/tasks/<name>/status.txt
+```
+
+**Check:** `status.txt` has `exit=0`, `report=complete`, `repo_changed=no` and `usage_records=` 1 or
+more, and `.local/qwen/INDEX.md` now exists with a row for the task. Then remove the smoke task so the
+setup starts empty (run.sh already reset `tasks/NEXT.md` to its committed form):
+
+```bash
+rm -rf .local/qwen/tasks/<name>
+bash .local/qwen/scripts/index.sh
+git -C .local/qwen status --short      # prints nothing
+```
 
 ## After the install
 
@@ -312,6 +364,8 @@ the server is down.
 |---|---|
 | `npm install -g` fails with `EACCES` (macOS, Linux) | The global npm folder belongs to root. Do not use `sudo`; let the human choose: a Node version manager (nvm, fnm), whose global folder is their own, or `npm config set prefix ~/.npm-global` with `~/.npm-global/bin` added to PATH. Then repeat S0. |
 | `qwen` answers "model not found" or uses another model | `model.name` in `~/.qwen/settings.json` differs from the provider entry's `id`, or from the id the endpoint knows. Re-run the S4 check and compare with `<baseUrl>/models`. |
+| S11: `usage_records=0` | Qwen Code wrote no usage record for the run's session in `~/.qwen/usage_record.jsonl`, so the token columns read `unknown`. Everything else works. Check `qwen --version` against the tested 0.29.x (S0): another version may write its records elsewhere. |
+| `git pull` in `.local/qwen` refuses because of `INDEX.md` | The clone predates the commit that stopped shipping `INDEX.md`, and index.sh has rewritten it since. Move it aside (`mv .local/qwen/INDEX.md /tmp/`), pull, then `bash .local/qwen/scripts/index.sh` writes it again from your task folders. |
 | `.sh` script fails with `\r` or "command not found" | Run it in Git Bash (Windows), not PowerShell's `bash` (WSL). |
 | A file in the clone has CRLF endings and your multi-line edits do not match | The clone predates the `.gitattributes` that keeps every file at LF, it was cloned with `core.autocrlf=true` before that, or the folder was copied in rather than cloned. Check with `git -C .local/qwen ls-files --eol`; the fix is to clone again (S1) into a fresh `.local/qwen`. |
 | `tasks/NEXT.md` shows as modified after the smoke test | It was rewritten with `printf` instead of `git -C .local/qwen checkout -- tasks/NEXT.md` (S9). |
