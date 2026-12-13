@@ -71,7 +71,7 @@ One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under 
 | Effort | 2 commits, 3 files, +230 / −111 / ~88 lines |
 | Tests | 998 / 998 passed |
 | Score | 86.83 out of 100, code defects MINOR, confidence High |
-| Report accuracy | TRUSTED WITH NOTES (old scale, before report accuracy) |
+| Report accuracy | SIGNIFICANT MISTAKES (1 major): the report said every row had its v3 winner back, but three bare `outline-none` controls had lost their focus ring |
 | Check (Sonnet, cloud) | 13 model calls, 758k tokens read / 9k written |
 | Orchestration (Opus, cloud) | 13 model calls, 1,928k tokens read / 7k written |
 
