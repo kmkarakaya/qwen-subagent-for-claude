@@ -77,9 +77,9 @@ server, another provider — works here; the scripts do not care.
 
 - **Model.** Example (ours; replace with yours): Qwen4-35B-A3B-oQ8e-mtp, served by oMLX on a Mac on the
   local network, 1M context. Any OpenAI-compatible endpoint will do.
-- **Qwen Code**, installed with global npm, command `qwen` (we used 0.29.8). Call it "Qwen Code", not "Qwen CLI".
+- **Qwen Code**, installed with global npm, command `qwen` (0.29.x; 0.29.10 on 2026-12-13). Call it "Qwen Code", not "Qwen CLI".
 - **Endpoint config:** `~/.qwen/settings.json` → `modelProviders.openai[0]` (`baseUrl`, `envKey`),
-  `security.auth.selectedType: openai`, `model.name`. See `docs/qwen-settings.example.json`.
+  `security.auth.selectedType: openai`, `model.name` (the same model id as the entry's `id`). See `docs/qwen-settings.example.json`.
   - The key belongs only in `~/.qwen/.env`, never in this folder, never in the repository.
   - Give the key its own variable name instead of reusing a common one. Example (ours; replace): we use
     `OMLX_API_KEY` because the machine already had a real `OPENAI_API_KEY` in its environment, and

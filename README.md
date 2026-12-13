@@ -121,7 +121,7 @@ run.sh: git-before/after, effort.txt, status.txt (tokens, tool calls), INDEX.md
 ## Requirements
 
 - **Claude Code**, for the planning and the checking.
-- **Qwen Code** (`npm install -g @qwen-code/qwen-code`, command `qwen`; we used 0.29.8).
+- **Qwen Code** (`npm install -g @qwen-code/qwen-code`, command `qwen`; we use 0.29.x; `INSTALL.md` S0).
 - **A model for Qwen**, through any OpenAI-compatible endpoint. Ours is a quantised Qwen model served by
   oMLX on a Mac on the local network. It does not have to be local, but the point of the setup is that
   the volume of work is cheap.

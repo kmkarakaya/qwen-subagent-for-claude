@@ -31,7 +31,7 @@ Run these and read the results; nothing here needs the human.
 | OS and shell | On Windows, confirm Git Bash exists (`bash --version`); PowerShell's `bash` is WSL. |
 | Node.js | `node --version` (the scripts need Node; the author used 22.x). |
 | git | `git --version`. |
-| Qwen Code | `qwen --version`. Missing: `npm install -g @qwen-code/qwen-code` (command `qwen`). |
+| Qwen Code | `qwen --version`. Missing: do not install it yet; step S0 asks the human first. |
 | The project's language and package manager | Look at the repo root: `package.json` (Node), `pyproject.toml` / `requirements.txt` / `setup.py` (Python), `Cargo.toml` (Rust), `go.mod` (Go), `Makefile`. |
 | The test command | `package.json` → `scripts.test`; `Makefile` → `test` target; Python → `python -m pytest` (pytest is the common default); Rust → `cargo test`. Run it once if it is cheap, to see its output format (S2 uses it). |
 | The type-check commands | `package.json` → `scripts` containing `typecheck`/`tsc`; Python → `mypy`/`pyright` if configured; Rust → `cargo check`. A project with no type checker: see S2. |
@@ -58,6 +58,23 @@ Run these and read the results; nothing here needs the human.
 ## The steps
 
 Each step ends with a check. Do not move on while a check fails.
+
+### S0. Qwen Code
+
+If `qwen --version` printed a version in discovery, skip to S1. Otherwise Qwen Code is missing. It is
+a global npm package, so installing it changes the human's machine, not only the project: ask first.
+With their OK:
+
+```bash
+npm install -g @qwen-code/qwen-code
+```
+
+The setup was built and tested with Qwen Code 0.29.x on Node 22.x. If the newest version misbehaves
+with it, `npm install -g @qwen-code/qwen-code@0.29` installs that line.
+
+**Check:** `qwen --version` prints a version. If the shell says the command is not found right after a
+successful install, open a new terminal (the global npm folder was just added to PATH) and try again.
+An `EACCES` error on macOS or Linux: see Troubleshooting.
 
 ### S1. The clone
 
@@ -157,16 +174,43 @@ grep -rn "Example (RAGStation\|Example (ours" .local/qwen/CLAUDE.md .local/qwen/
 ### S4. Point Qwen Code at the model
 
 Copy `docs/qwen-settings.example.json` to `~/.qwen/settings.json` (create `~/.qwen/` if needed; on
-Windows `~` is `%USERPROFILE%`). Fill the placeholders from the answers above: the endpoint URL
-(`baseUrl`), the model id (`model.name`) and the key's variable name (`envKey`). If
-`~/.qwen/settings.json` already exists, merge those settings into it instead of overwriting — and
+Windows `~` is `%USERPROFILE%`). Fill every `<...>` placeholder from the answers above:
+
+| Field | Value |
+|---|---|
+| `modelProviders.openai[0].baseUrl` | The endpoint URL, usually ending in `/v1`. |
+| `modelProviders.openai[0].id` | The model id, exactly as the endpoint names it. |
+| `model.name` | **The same model id again.** This field picks which provider entry Qwen Code uses; when it differs from every `id`, the model is not found. |
+| `modelProviders.openai[0].name` | Any label; Qwen Code shows it in its model list. |
+| `modelProviders.openai[0].envKey` | The **name** of the key's environment variable (for example `MYMODEL_API_KEY`), never the key itself. |
+
+**Finding the model id.** If the endpoint lists its models without a key (most local servers), read
+the id from `curl -s <baseUrl>/models` (the `id` fields). If it needs a key, do not put the key in
+your command: take the id from the provider's documentation or from the human.
+
+**An endpoint without a key** (many local servers): still put a variable name in `envKey`. The
+OpenAI-compatible client expects a non-empty key, so in S5 the human writes any placeholder value for
+it, for example `none`.
+
+If `~/.qwen/settings.json` already exists, merge those settings into it instead of overwriting — and
 never overwrite a file you have not read. S4 and S5 always use the real `~/.qwen`; there is no setting
 to point them elsewhere.
 
-**Check:**
+**Check** (valid JSON, no placeholder left, `model.name` matches a provider `id`, `envKey` is a
+variable name):
 
 ```bash
-node -e "JSON.parse(require('fs').readFileSync(require('path').join(require('os').homedir(),'.qwen','settings.json'),'utf8'));console.log('settings.json is valid JSON')"
+node -e "
+const s=JSON.parse(require('fs').readFileSync(require('path').join(require('os').homedir(),'.qwen','settings.json'),'utf8'));
+const p=(s.modelProviders&&s.modelProviders.openai)||[], bad=[];
+if(p.length===0) bad.push('no modelProviders.openai entry');
+if(/<[^>]*>/.test(JSON.stringify({p,m:s.model}))) bad.push('a <...> placeholder is left');
+const hit=p.find(e=>e.id===(s.model&&s.model.name));
+if(hit===undefined) bad.push('model.name matches no provider id');
+else { if(/^https?:[/][/]/.test(hit.baseUrl||'')===false) bad.push('baseUrl is not an http(s) URL');
+       if(/^[A-Za-z_][A-Za-z0-9_]*$/.test(hit.envKey||'')===false) bad.push('envKey is not a variable name'); }
+if(((s.security||{}).auth||{}).selectedType!=='openai') bad.push('security.auth.selectedType is not openai');
+console.log(bad.length?'FAIL: '+bad.join('; '):'settings.json OK');process.exit(bad.length?1:0)"
 ```
 
 ### S5. The key — the human's hands, not yours
@@ -266,6 +310,8 @@ the server is down.
 
 | Symptom | Cause and fix |
 |---|---|
+| `npm install -g` fails with `EACCES` (macOS, Linux) | The global npm folder belongs to root. Do not use `sudo`; let the human choose: a Node version manager (nvm, fnm), whose global folder is their own, or `npm config set prefix ~/.npm-global` with `~/.npm-global/bin` added to PATH. Then repeat S0. |
+| `qwen` answers "model not found" or uses another model | `model.name` in `~/.qwen/settings.json` differs from the provider entry's `id`, or from the id the endpoint knows. Re-run the S4 check and compare with `<baseUrl>/models`. |
 | `.sh` script fails with `\r` or "command not found" | Run it in Git Bash (Windows), not PowerShell's `bash` (WSL). |
 | A file in the clone has CRLF endings and your multi-line edits do not match | The clone predates the `.gitattributes` that keeps every file at LF, it was cloned with `core.autocrlf=true` before that, or the folder was copied in rather than cloned. Check with `git -C .local/qwen ls-files --eol`; the fix is to clone again (S1) into a fresh `.local/qwen`. |
 | `tasks/NEXT.md` shows as modified after the smoke test | It was rewritten with `printf` instead of `git -C .local/qwen checkout -- tasks/NEXT.md` (S9). |
