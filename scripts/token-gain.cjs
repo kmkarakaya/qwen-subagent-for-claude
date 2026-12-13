@@ -133,13 +133,13 @@ function section(tasksDir) {
     "local model did. A task with one side unmeasured is left out of these totals.", "");
   L.push(`### How good the local work was (${q.scored} scored, ${q.tested} with tests, ${rows.length} tasks)`, "",
     "| Figure | Value |", "|---|---|",
-    `| Average score, out of 100 | ${q.average == null ? DASH : q.average} (${q.scored} tasks) |`,
-    `| Code defects (worst per task) | ${DECISIONS.filter((d) => q.decisions.has(d)).map((d) => `${d} ${q.decisions.get(d)}`).join(" · ") || DASH} |`,
+    `| Average code review score (/100) | ${q.average == null ? DASH : q.average} (${q.scored} tasks) |`,
+    `| Defects found in code review (worst per task) | ${DECISIONS.filter((d) => q.decisions.has(d)).map((d) => `${d} ${q.decisions.get(d)}`).join(" · ") || DASH} |`,
     `| Report accuracy | ${VERDICTS.filter((v) => q.verdicts.has(v)).map((v) => `${v} ${q.verdicts.get(v)}`).join(" · ") || DASH} |`,
     `| Tests the checks ran | ${q.tested ? `${q.pass} / ${q.total} passed` : DASH} (${q.tested} tasks) |`, "",
     "Each figure counts only the tasks that have it: no accepted `score.json`, no verdict in `check.txt` or",
     "no `checks.txt` leaves a task out of that figure, and it is never counted as a zero.", "");
-  const HEADS = ["Task", "Score", "Code defects", "Cached read", "New read", "Written"];
+  const HEADS = ["Task", "Code review score", "Defects found in code review", "Cached read", "New read", "Written"];
   L.push("### Per task", "", `| ${HEADS.join(" | ")} |`, `|---|---:|---|---:|---:|---:|`);
   for (const r of rows) L.push(`| ${r.task} | ${r.total == null ? DASH : r.total} | ${r.decision || DASH} | ${KEYS.map((key) => cell(r, key)).join(" | ")} |`);
   L.push("", "Each cell is *without → with*, the cloud side without Qwen and the cloud side with it, and the",

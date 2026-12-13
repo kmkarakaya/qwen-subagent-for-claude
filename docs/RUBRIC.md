@@ -115,16 +115,16 @@ Per dimension, from the counted findings under its criteria:
 - Points = weight × grade / 4.
 - A dimension whose criteria are all `na` or `unverified` is not scored. The total is then scaled to the scored weights: Σ points / Σ scored weights × 100.
 
-## Code defects, rework, confidence (computed)
+## Defects found in code review, rework, code review confidence (computed)
 
-| Counted findings over all dimensions | Code defects | Rework |
+| Counted findings over all dimensions | Defects found in code review | Rework |
 |---|---|---|
 | any critical | CRITICAL | Major |
 | any major | MAJOR | Moderate |
 | any minor | MINOR | Minor |
 | none | NONE | None |
 
-Confidence:
+Code review confidence:
 
 - **Low** if F1 is `unverified`, or if the checks failed and no I1/I2 finding is blamed on Qwen (Implementer or Uncertain).
 - **Medium** if any other criterion is `unverified`.

@@ -30,7 +30,7 @@ only the two jobs they are good at: planning and checking.
 Claude plans each task and writes a short brief. Qwen Code, running against a model on your own machine,
 implements it on its own branch and commits each step. A checking agent verifies every claim in Qwen's
 report against the code and against Qwen's own transcript. **Scripts, not models, produce every number**
-— test totals, effort, the score and the code defects — and they refuse a judgement that
+— test totals, effort, the code review score and its defects — and they refuse a judgement that
 contradicts what they measured.
 
 The heavy work (hundreds of model calls, millions of tokens) runs locally, with no cloud bill. The
@@ -47,7 +47,7 @@ One table, `INDEX.md`, rebuilt after every run, puts the two things you want to 
   into cached reads, new reads and written tokens, and the share of the work that moved to the local
   model. [scripts/token-gain.cjs](scripts/token-gain.cjs) computes that share and the assumptions it
   rests on; see [Cost](#cost).
-- **How good the work was:** a score out of 100 and the worst code defect (`NONE`, `MINOR`, `MAJOR`, `CRITICAL`). A
+- **How good the work was:** a code review score out of 100, the worst defect found in the code review (`NONE`, `MINOR`, `MAJOR`, `CRITICAL`) and how confident the review is (High, Medium, Low). A
   Sonnet checker ([docs/CHECK.md](docs/CHECK.md)) grades the work against an open rubric
   ([docs/RUBRIC.md](docs/RUBRIC.md): six weighted dimensions, from plan adherence to scope control, and
   20 criteria). Every judgement needs evidence, and `score.cjs` computes the score and refuses a
@@ -70,7 +70,7 @@ One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under 
 | Qwen (local) | 150 model calls, 18,220k tokens read / 103k written, 99% from the cache |
 | Effort | 2 commits, 3 files, +230 / −111 / ~88 lines |
 | Tests | 998 / 998 passed |
-| Score | 86.83 out of 100, code defects MINOR, confidence High |
+| Code review | score 86.83 / 100, defects found MINOR, confidence High |
 | Report accuracy | SIGNIFICANT MISTAKES (1 major): the report said every row had its v3 winner back, but three bare `outline-none` controls had lost their focus ring |
 | Check (Sonnet, cloud) | 13 model calls, 758k tokens read / 9k written |
 | Orchestration (Opus, cloud) | 13 model calls, 1,928k tokens read / 7k written |
@@ -214,7 +214,7 @@ Apart from the `PROJECT` block it reads, `scripts/` is the same for every projec
 ## Our results
 
 The figures below come from the author's own `INDEX.md` (one row per task, with the run, the tokens, the
-effort, the tests, the score, the code defects, the confidence and the report accuracy; every number in it
+effort, the tests, the code review score, its defects and confidence, and the report accuracy; every number in it
 comes from a script). It is not shipped: your `INDEX.md` holds your tasks.
 
 Over its first six tasks, on RAGStation's code, Qwen worked about 231 minutes and averaged about 86.6 out
@@ -276,7 +276,7 @@ could be). Under those assumptions every token Qwen used is a token the cloud wo
 twelve tasks of 2026-12-10 to 2026-12-12 the cloud side read about 41 M tokens and Qwen read the other
 233 M: **86% of the cached reads, 57% of the new reads and 81% of the written tokens (258 k cloud, 1,077 k local) moved
 to the local model**, written being the expensive kind and the one that is really work. The work itself
-averaged 88.44 out of 100 over the 10 scored tasks (worst code defect MINOR in 7, MAJOR in 3), the checker's verdict
+averaged a code review score of 88.44 out of 100 over the 10 scored tasks (worst defect found MINOR in 7, MAJOR in 3), the checker's verdict
 (the old scale, before the report accuracy replaced it) was `TRUSTED` or `TRUSTED WITH NOTES` in 10 of the 12 tasks (`NOT TRUSTED` in 2), and every test the
 checks ran passed (6039 / 6039). Two cautions, both stated under that table: it is an upper bound, and
 tokens of different models and kinds are not equal in value, so it compares amounts of work, not money.
