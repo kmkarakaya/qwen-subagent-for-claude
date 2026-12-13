@@ -2,7 +2,7 @@
 
 In this project, Claude is the planner, Qwen is the implementer and a checking agent (Sonnet) is the evaluator.
 
-The evaluation must be objective, measurable, based on evidence and **reproducible**: two evaluators with the same evidence must reach the same score. So the evaluator only records findings (what is wrong, where, how bad, whose fault). Grades, points, the total and the acceptance status follow from the fixed rules below and are computed by `.local/qwen/scripts/score.cjs`, which also writes `evaluation.md`. The data format is in CHECK.md step 6.
+The evaluation must be objective, measurable, based on evidence and **reproducible**: two evaluators with the same evidence must reach the same score. So the evaluator only records findings (what is wrong, where, how bad, whose fault). Grades, points, the total and the worst code defect follow from the fixed rules below and are computed by `.local/qwen/scripts/score.cjs`, which also writes `evaluation.md`. The data format is in CHECK.md step 6.
 
 This rubric is the same for every project. Where a criterion needs a project-specific value it says so
 here and gives an example from the project this setup was built on; replace the examples with your own
@@ -115,14 +115,14 @@ Per dimension, from the counted findings under its criteria:
 - Points = weight × grade / 4.
 - A dimension whose criteria are all `na` or `unverified` is not scored. The total is then scaled to the scored weights: Σ points / Σ scored weights × 100.
 
-## Acceptance, rework, confidence (computed)
+## Code defects, rework, confidence (computed)
 
-| Counted findings over all dimensions | Acceptance | Rework |
+| Counted findings over all dimensions | Code defects | Rework |
 |---|---|---|
-| any critical | Rejected | Major |
-| any major | Major Revision Required | Moderate |
-| any minor | Accepted with Minor Fixes | Minor |
-| none | Accepted | None |
+| any critical | CRITICAL | Major |
+| any major | MAJOR | Moderate |
+| any minor | MINOR | Minor |
+| none | NONE | None |
 
 Confidence:
 

@@ -2,7 +2,7 @@
 
 You are checking the work of a small local model (Qwen) on the task in `.local/qwen/tasks/<task>/`. Claude gives you `<task>`. Be independent: do not assume the report, the brief or Claude is right. Verify against the code and against output you produce yourself.
 
-**You never write a number that a script can produce.** Test totals, the coding effort, points, the total, defect counts and the acceptance status come from the scripts below. You give judgements with evidence.
+**You never write a number that a script can produce.** Test totals, the coding effort, points, the total, defect counts and the worst code defect come from the scripts below. You give judgements with evidence.
 
 ## Inputs (all in `tasks/<task>/`)
 
@@ -46,7 +46,7 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
    - `plan`: exactly one entry per checklist ID of prompt.md. Importance 1, 2 or 3; completion 0, 50 or 100 (RUBRIC.md).
    - `criteria`: every criterion ID in RUBRIC.md, each with exactly one of `pass`, `na`, `unverified` or `findings`.
    - Texts and evidence: at least 10 characters. `where`: a path relative to the repo root, or `path:line` (a task that worked in another repository may name `../<that repo>/...`).
-   - No other fields. Never write points, grades, totals, defect counts or an acceptance status.
+   - No other fields. Never write points, grades, totals, defect counts or the worst code defect.
    - Then run `node .local/qwen/scripts/score.cjs <task>`. It writes `evaluation.md`, or lists what is not accepted, including any criterion that contradicts `checks.txt` (RUBRIC.md, "Rules tied to the checks"). Fix score.json and run it again until it succeeds.
    - Do not write or edit `evaluation.md` yourself.
 7. **Report accuracy (every task).** From K1, write `tasks/<task>/report-check.json`: one issue per statement of the report that is wrong or unsupported. You judge each issue; `report-check.cjs` computes the verdict.

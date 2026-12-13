@@ -1,6 +1,6 @@
 // Scoring of a Qwen code task. The evaluator writes only judgements with evidence into
 // tasks/<task>/score.json (format: docs/CHECK.md step 6). Everything computed (plan completion, grades,
-// points, total, defect counts, acceptance, rework, confidence) comes from here, by the rules in
+// points, total, defect counts, the worst code defect, rework, confidence) comes from here, by the rules in
 // docs/RUBRIC.md, and this file writes tasks/<task>/evaluation.md. score.json is refused when it is
 // incomplete, has unknown fields, or contradicts what checks.cjs measured (checks.txt).
 // Usage: node .local/qwen/scripts/score.cjs <task>   (index.sh also runs it for every task with a score.json)
@@ -154,14 +154,17 @@ function compute(s, ctx, R = readRubric()) {
   const total = scoredWeight ? r2(scored.reduce((a, d) => a + d.points, 0) * 100 / scoredWeight) : 0;
 
   const defects = { critical: count(findings, "critical"), major: count(findings, "major"), minor: count(findings, "minor") };
-  const acceptance = defects.critical ? "Rejected" : defects.major ? "Major Revision Required" : defects.minor ? "Accepted with Minor Fixes" : "Accepted";
+  // The worst counted code defect (docs/RUBRIC.md, "Code defects"), and the counts behind it.
+  const worstDefect = defects.critical ? "CRITICAL" : defects.major ? "MAJOR" : defects.minor ? "MINOR" : "NONE";
+  const defectCounts = ["critical", "major", "minor"].filter((x) => defects[x]).map((x) => `${defects[x]} ${x}`).join(", ");
+  const codeDefects = worstDefect + (defectCounts ? ` (${defectCounts})` : "");
   const rework = defects.critical ? "Major" : defects.major ? "Moderate" : defects.minor ? "Minor" : "None";
   const unverified = results.filter((r) => r.kind === "unverified").map((r) => r.id);
   const checksFailed = k.typecheck && (k.typecheck !== "pass" || k.typecheck_test !== "pass" || k.tests !== "pass");
   const failureBlamedElsewhere = checksFailed && !findings.some((f) => ["I1", "I2"].includes(f.id) && f.counted);
   const confidence = unverified.includes("F1") || failureBlamedElsewhere ? "Low" : unverified.length ? "Medium" : "High";
   return { errors, unverifiable, plan, completion, results, findings, dims, total, scoredWeight, defects,
-    notCounted: findings.length - findings.filter((f) => f.counted).length, acceptance, rework, confidence, unverified };
+    notCounted: findings.length - findings.filter((f) => f.counted).length, worstDefect, codeDefects, rework, confidence, unverified };
 }
 
 function markdown(task, s, c, effort, status, checks) {
@@ -173,7 +176,7 @@ function markdown(task, s, c, effort, status, checks) {
   L.push(`- **Total performance score: ${c.total} / 100**${c.scoredWeight < 100 ? ` (scaled: only ${c.scoredWeight} of 100 weight could be scored)` : ""}`);
   L.push(`- Plan completion: ${c.completion}%`);
   L.push(`- Defects counted against Qwen: ${c.defects.critical} critical, ${c.defects.major} major, ${c.defects.minor} minor${c.notCounted ? ` (plus ${c.notCounted} not Qwen's)` : ""}`);
-  L.push(`- Acceptance: **${c.acceptance}**. Rework: ${c.rework}. Confidence: ${c.confidence}${c.unverified.length ? ` (unverified: ${c.unverified.join(", ")})` : ""}`);
+  L.push(`- Code defects: **${c.codeDefects}**. Rework: ${c.rework}. Confidence: ${c.confidence}${c.unverified.length ? ` (unverified: ${c.unverified.join(", ")})` : ""}`);
   if (c.unverifiable.length) L.push(`- Not re-checkable now (the repo has moved on since the task was checked; the findings stand as score.json has them): ${c.unverifiable.map(cell).join("; ")}`);
   if (effort.commits !== undefined) {
     L.push(`- Coding effort (git, net): ${effort.commits} commits, ${effort.files} files; lines ${effort.lines_added} added, ${effort.lines_deleted} deleted, ${effort.lines_modified} modified (${effort.lines_changed} changed: src ${effort.src_lines}, test ${effort.test_lines}, docs ${effort.docs_lines}, other ${effort.other_lines})`);
@@ -225,7 +228,7 @@ function atCheckedHead(checkedHead) {
 const acceptedHash = (dir) => { try { return kv(path.join(dir, "score.accepted")).score_sha256; } catch { return undefined; } };
 
 // The score of one task folder, computed and not written: the computed result plus the files it came from.
-// token-gain.cjs reads a task's score and decision from here, so it must not touch the folder.
+// token-gain.cjs reads a task's score and code defects from here, so it must not touch the folder.
 function evaluate(dir) {
   const checks = kv(path.join(dir, "checks.txt")), info = kv(path.join(dir, "task.txt")), { before, after } = runHeads(dir);
   let c;
@@ -261,5 +264,5 @@ if (require.main === module) {
   let c;
   try { c = render(taskDir(process.argv[2])); } catch (e) { console.error(e.message); process.exit(1); }
   if (c.errors.length) { console.error("score.json is not accepted:\n- " + c.errors.join("\n- ")); process.exit(1); }
-  console.log(`${process.argv[2]}: ${c.total} / 100, ${c.acceptance}, confidence ${c.confidence}. Wrote evaluation.md.`);
+  console.log(`${process.argv[2]}: ${c.total} / 100, code defects ${c.codeDefects}, confidence ${c.confidence}. Wrote evaluation.md.`);
 }

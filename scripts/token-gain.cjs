@@ -23,7 +23,7 @@
 //           (the fresh input *and* the cache writes, which are not recorded separately), written =
 //           tokens_written. The checking agent is a sub-agent of the same session and opus-cost.cjs skips
 //           sidechains, so the two files do not count the same call twice.
-//   Quality tasks/<task>/score.json      (score.cjs, through score.evaluate: the score and the decision)
+//   Quality tasks/<task>/score.json      (score.cjs, through score.evaluate: the score and the code defects)
 //           tasks/<task>/check.txt       (report-check.cjs, the report accuracy)
 //           tasks/<task>/checks.txt      (checks.cjs: the tests it ran)
 // The Opus turns that belong to no single task (building the setup, other talk; tasks/opus-other.txt from
@@ -35,7 +35,7 @@ const score = require("./score.cjs");
 const DASH = "–";                       // a value that was not measured
 const KEYS = ["cached", "fresh", "written"];
 const LABEL = { cached: "Cached read", fresh: "New read", written: "Written" };
-const DECISIONS = ["Accepted", "Accepted with Minor Fixes", "Major Revision Required", "Rejected"];
+const DECISIONS = ["NONE", "MINOR", "MAJOR", "CRITICAL"];   // the worst code defect
 const VERDICTS = [...REPORT_VERDICTS, ...OLD_VERDICTS.map((v) => v + " (old scale)")];
 const num = (v) => (/^\d+$/.test(String(v ?? "")) ? Number(v) : null);
 
@@ -60,7 +60,7 @@ function scored(dir) {
   if (!fs.existsSync(path.join(dir, "score.json"))) return { total: null, decision: null };
   let c;
   try { c = score.evaluate(dir).c; } catch { return { total: null, decision: null }; }
-  return c.errors.length ? { total: null, decision: null } : { total: c.total, decision: c.acceptance };
+  return c.errors.length ? { total: null, decision: null } : { total: c.total, decision: c.worstDefect };
 }
 
 // Every task, with its tokens and its quality. A task counts in the totals only when both sides are measured.
@@ -120,7 +120,7 @@ function section(tasksDir) {
     "4. Opus planning and orchestration cost the same either way.",
     "5. Every token Qwen used is then a token that would otherwise have been spent in the cloud, so what the",
     "   tables show as moved is an **upper bound**.",
-    "6. The quality of the local work is the score (`docs/RUBRIC.md`), the decision and the report accuracy,",
+    "6. The quality of the local work is the score (`docs/RUBRIC.md`), the code defects and the report accuracy,",
     "   below. Follow-up tasks that fixed earlier work are tasks of their own in the table, so their cost is",
     "   counted too.", "");
   L.push(`### Where the tokens went (${counted.length} of ${rows.length} tasks)`, "",
@@ -134,12 +134,12 @@ function section(tasksDir) {
   L.push(`### How good the local work was (${q.scored} scored, ${q.tested} with tests, ${rows.length} tasks)`, "",
     "| Figure | Value |", "|---|---|",
     `| Average score, out of 100 | ${q.average == null ? DASH : q.average} (${q.scored} tasks) |`,
-    `| Decision | ${DECISIONS.filter((d) => q.decisions.has(d)).map((d) => `${d} ${q.decisions.get(d)}`).join(" · ") || DASH} |`,
+    `| Code defects (worst per task) | ${DECISIONS.filter((d) => q.decisions.has(d)).map((d) => `${d} ${q.decisions.get(d)}`).join(" · ") || DASH} |`,
     `| Report accuracy | ${VERDICTS.filter((v) => q.verdicts.has(v)).map((v) => `${v} ${q.verdicts.get(v)}`).join(" · ") || DASH} |`,
     `| Tests the checks ran | ${q.tested ? `${q.pass} / ${q.total} passed` : DASH} (${q.tested} tasks) |`, "",
     "Each figure counts only the tasks that have it: no accepted `score.json`, no verdict in `check.txt` or",
     "no `checks.txt` leaves a task out of that figure, and it is never counted as a zero.", "");
-  const HEADS = ["Task", "Score", "Decision", "Cached read", "New read", "Written"];
+  const HEADS = ["Task", "Score", "Code defects", "Cached read", "New read", "Written"];
   L.push("### Per task", "", `| ${HEADS.join(" | ")} |`, `|---|---:|---|---:|---:|---:|`);
   for (const r of rows) L.push(`| ${r.task} | ${r.total == null ? DASH : r.total} | ${r.decision || DASH} | ${KEYS.map((key) => cell(r, key)).join(" | ")} |`);
   L.push("", "Each cell is *without → with*, the cloud side without Qwen and the cloud side with it, and the",
@@ -162,7 +162,7 @@ function section(tasksDir) {
     "    two, `tokens_read` is new input + cache writes + cache reads, so the **new read column includes the cache",
     "    writes**, which are not recorded separately. The checking agent is a sub-agent of the orchestrating",
     "    session and `opus-cost.cjs` skips sidechains, so the two files do not count one call twice.",
-    "  - **Quality** — the score and the decision from `score.json` by score.cjs (a score.json that is not",
+    "  - **Quality** — the score and the code defects from `score.json` by score.cjs (a score.json that is not",
     "    accepted counts as no score), the report accuracy from `check.txt`, the tests from `checks.txt`.");
   return L;
 }
