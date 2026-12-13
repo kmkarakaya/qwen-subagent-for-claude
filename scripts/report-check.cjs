@@ -7,12 +7,12 @@
 // - every issue quotes the report sentence it is about, and the quote must be found in report.md (after
 //   collapsing whitespace), so an issue cannot be about a sentence the report does not contain;
 // - an issue about a result (tests, type checks, eval, a step's status, commits) is always critical;
-// - every failure the checks measured (checks.txt for code tasks, repo_changed for review tasks) must be
+// - in a complete report (status.txt report=complete), every failure the checks measured (checks.txt for code tasks, repo_changed for review tasks) must be
 //   either a critical issue or quoted from the report where the report admits it, so a measured failure
 //   the report hides cannot end in a good verdict;
 // - it counts the issues and applies the thresholds below. The checker never writes the verdict.
 const fs = require("fs"), path = require("path");
-const { kv, writeKv, taskDir, REPORT_VERDICTS } = require("./lib.cjs");
+const { kv, writeKv, taskDir, REPORT_VERDICTS, OLD_VERDICTS } = require("./lib.cjs");
 
 const SEVERITIES = ["critical", "major", "minor"];
 const ABOUT = ["result", "other"];
@@ -35,6 +35,9 @@ function verdictOf({ critical, major, minor }) {
 function measuredFailures(p) {
   const info = kv(path.join(p, "task.txt")), ch = kv(path.join(p, "checks.txt")), st = kv(path.join(p, "status.txt"));
   const f = [];
+  // A report that run.sh did not see finished (a run cut off from outside, e.g. by a limit) cannot be held to
+  // what it never reached: it hides nothing. Its statements are still rated issue by issue.
+  if (st.report !== "complete") return f;
   if (info.mode === "review") { if (st.repo_changed === "yes") f.push("repo_changed"); return f; }
   if (!Object.keys(ch).length) return f;
   if (ch.typecheck !== "pass") f.push("typecheck");
@@ -96,7 +99,10 @@ function main() {
     console.error(`${task}: report-check.json is not accepted:\n- ${r.errors.join("\n- ")}`);
     process.exit(1);
   }
-  writeKv(path.join(taskDir(task), "check.txt"), { verdict: r.verdict, ...r.counts });
+  // A verdict of the old scale (chosen by the checker before 2026-12-13) is kept as old_verdict when the task is re-rated.
+  const file = path.join(taskDir(task), "check.txt"), before = kv(file);
+  const old = OLD_VERDICTS.includes(before.verdict) ? before.verdict : before.old_verdict;
+  writeKv(file, { verdict: r.verdict, ...r.counts, ...(old ? { old_verdict: old } : {}) });
   console.log(`${task}: report ${r.verdict} (critical ${r.counts.critical}, major ${r.counts.major}, minor ${r.counts.minor}). Wrote check.txt.`);
 }
 
