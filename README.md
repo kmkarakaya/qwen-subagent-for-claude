@@ -135,10 +135,14 @@ head into `pr-<pr>`, creates the code task from that branch and writes the whole
 placeholder left, every checklist item with its own check and its report reminder. `decisions.md`
 holds your own decisions and is inserted under "Maintainer's notes"; without it the section is not
 written. The script refuses when `gh` is missing, when the pull request cannot be read or holds data
-it cannot show safely (the base branch, the author, the URL), when the notes file is empty, or while
-another run holds the lock — and every one of those refusals happens before it creates anything, so a
-refused pull request leaves no `pr-<pr>` branch, no task folder and no change to `tasks/NEXT.md`;
-only a failure after the first thing is made reports what it left behind and how to remove it. It
+it cannot show safely (the base branch, the author, the URL), when the notes file is empty, when a
+`pr-<pr>` branch of yours is at another commit, when the task folder or the `qwen/<task>` branch it
+would make is already taken, or while another run holds the lock — and every one of those refusals
+happens before the first thing is created (`pr-brief.cjs --check <pr>` first, then
+`new-task.sh --check`, then the base branch), so a refused pull request leaves no `pr-<pr>` branch, no
+task folder and no change to `tasks/NEXT.md`. The `pr-<pr>` branch is the first thing it creates: a
+failure after that — `gh` dropping out, a pull request that changes under the run — measures what is
+there and lists it with how to remove it, and never claims a `pr-<pr>` it found already in place. It
 never pushes and never writes to GitHub. Everything the pull request's own author wrote — its title,
 its body, its comments — enters the brief as quoted data, never as instructions: the brief says so
 once, and every `gh`-derived value is shown as a code span that cannot end or carry structure of its
@@ -147,6 +151,9 @@ own.
 Everything the brief says that belongs to one project — the agent brief and the sections to read in
 it, the design principles, the verification commands, the CHANGELOG credit line — is in `PROJECT.pr`
 in `scripts/lib.cjs`.
+
+What it refuses is covered end to end, with no network, no `gh` and no real repository (it builds a
+throwaway one under `.local/qwen/tests/tmp/` and removes it): `bash .local/qwen/tests/pr-task-e2e.sh`.
 
 ## Requirements
 

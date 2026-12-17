@@ -149,9 +149,11 @@ npm, node:test) with this project's, keeping the shape of the block. What each f
   node .local/qwen/scripts/pr-brief.cjs --check
   ```
 
-  `--check` runs every refusal `pr-task.sh` has (this block, the notes file, and the checks on the
-  pull request's own data) and writes nothing; `pr-task.sh` runs it before it creates anything, so a
-  refused pull request leaves no branch, no task folder and no change to `tasks/NEXT.md`.
+  `--check` runs every refusal `pr-task.sh` has of the pull request and of this block (the notes
+  file, and the checks on the pull request's own data) and writes nothing; `pr-task.sh` runs it
+  before it creates anything, and then runs `new-task.sh <slug> --check`, which refuses a task folder
+  or a `qwen/<task>` branch that is already taken, so a refused pull request leaves no branch, no
+  task folder and no change to `tasks/NEXT.md`.
 
 Also update the comment above the block: it should say what the values describe now, not RAGStation.
 
@@ -309,6 +311,16 @@ Do not rewrite `NEXT.md` with `printf` or a here-doc: on a Windows checkout that
 file the repository stores with LF, git then reports it as modified and S8's clean status fails.
 `git checkout` restores the bytes git has.
 
+The pull-request script has an end-to-end test of its own, which needs no network, no `gh` and no
+real repository — it builds a throwaway one under `.local/qwen/tests/tmp/`:
+
+```bash
+bash .local/qwen/tests/pr-task-e2e.sh
+```
+
+**Check:** it ends with `failures: 0`. It exercises every refusal of `pr-task.sh`, what a failure
+after the first thing is created leaves behind, and one accepted pull request.
+
 For a code task, `new-task.sh` needs a clean working tree and a base branch
 (`bash .local/qwen/scripts/new-task.sh <slug> --code main`); review tasks need neither. Careful:
 after the install the project's own tree is not clean — S6 and S7 changed `.gitignore` and the root
@@ -396,6 +408,7 @@ git -C .local/qwen status --short      # prints nothing
 | A file in the clone has CRLF endings and your multi-line edits do not match | The clone predates the `.gitattributes` that keeps every file at LF, it was cloned with `core.autocrlf=true` before that, or the folder was copied in rather than cloned. Check with `git -C .local/qwen ls-files --eol`; the fix is to clone again (S1) into a fresh `.local/qwen`. |
 | `tasks/NEXT.md` shows as modified after the smoke test | It was rewritten with `printf` instead of `git -C .local/qwen checkout -- tasks/NEXT.md` (S9). |
 | `new-task.sh` says "working tree not clean" | For a code task, commit or stash the project's changes first. |
+| `pr-task.sh` says "branch qwen/<today>-pr<pr> already exists" or "task exists" | `new-task.sh --check` refused the name before anything was created: a task of that name is already there today. Remove its branch and folder, or give `pr-task.sh` another `--slug`. |
 | Qwen answers with 401 | The `envKey` name in `~/.qwen/settings.json` and the variable name in `~/.qwen/.env` differ, or the key is wrong. Ask the human to re-check; never read the key. |
 | `checks.cjs` reports `tests=0` totals | `PROJECT.tests.summary` does not match the test runner's output; feed the parser the real output (S2). |
 | `score.cjs` refuses `RUBRIC.md` | A parsed table lost its shape in S3; restore two/four/three columns, the same IDs, grades 0-4. |
