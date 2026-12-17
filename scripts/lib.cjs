@@ -158,6 +158,23 @@ function runHeads(taskDir) {
   return { before: h("git-before.txt"), after: h("git-after.txt") };
 }
 
+// Qwen's signature on a commit (docs/RULES.md): effort.cjs and report-facts.cjs tell its commits by it.
+const QWEN_TRAILER = /^Co-Authored-By:\s*Qwen\b/im;
+
+// Windows paths compare without case: git prints "C:/...", while a working folder can be "c:\\...", and a
+// case-sensitive compare made the setup's own repository look like someone else's.
+const samePath = (a, b) => {
+  const x = path.resolve(a), y = path.resolve(b);
+  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
+
+// A commit's patch id: the same change has the same id under any hash, so a rebased copy is found.
+function patchId(cwd, sha) {
+  const patch = execFileSync("git", ["-c", "core.quotepath=false", "show", "--no-color", "--format=", sha], { cwd, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
+  const out = execFileSync("git", ["patch-id", "--stable"], { cwd, input: patch, encoding: "utf8", maxBuffer: 1 << 28 });
+  return out.trim().split(/\s+/)[0] || "";
+}
+
 // Files a task must never commit (RULES.md), from PROJECT.forbidden.
 function forbidden(f) {
   const r = PROJECT.forbidden;
@@ -172,4 +189,4 @@ const taskDir = (task) => {
   return path.join(TASKS, task);
 };
 
-module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, REPORT_VERDICTS, OLD_VERDICTS, git, kv, writeKv, taskFolders, runHeads, forbidden, taskDir };
+module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, REPORT_VERDICTS, OLD_VERDICTS, git, kv, writeKv, taskFolders, runHeads, forbidden, taskDir, QWEN_TRAILER, samePath, patchId };

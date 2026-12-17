@@ -71,6 +71,8 @@ function main(task) {
   return r;
 }
 
+module.exports = { run, testCount, main };
+
 if (require.main === module) {
   try { console.log(main(process.argv[2])); } catch (e) { console.error(e.message); process.exit(1); }
 }

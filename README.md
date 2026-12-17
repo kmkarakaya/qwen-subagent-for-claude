@@ -82,7 +82,7 @@ One row of the author's `INDEX.md`, the Tailwind v4 cascade fix described under 
 | Planner / orchestrator | Claude (Claude Code)                                                           | Opens the task, writes a short English brief (checklist items `C1`, `C2`, ... plus traps), launches the run, reads the diff itself, summarises for you, pushes and opens the PR with your OK | Does not intervene while Qwen works, and spends no tokens on it                              |
 | Implementer            | Qwen Code, against a local model                                               | Writes the code on its own branch `qwen/<task>`, commits each step, runs the tests, writes `report.md`                                                                                       | **Never pushes and never opens a PR**, and writes and deletes only inside the repository (the two written rules); does not switch branches |
 | Checker                | A checking agent (Sonnet)                                                      | Verifies every claim in the report against the transcript and the code, writes findings with evidence, lists each wrong statement of the report with a quote and a size (minor / major / critical) | **Writes no number at all**: points, totals, the code defects and the report accuracy come from the scripts   |
-| Referee                | The scripts (`checks.cjs`, `score.cjs`, `report-check.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score, the decision and the report accuracy, and refuse a judgement that contradicts them                                      | Makes no judgement of its own                                                                |
+| Referee                | The scripts (`checks.cjs`, `score.cjs`, `report-check.cjs`, `report-facts.cjs`, `report-lint.cjs`, `effort.cjs`, `index.sh`, ...) | Run the tests and the type checks, measure the git hygiene and the effort, compute the score, the decision and the report accuracy, and refuse a judgement that contradicts them                                      | Makes no judgement of its own                                                                |
 | Decider                | You                                                                            | Merge, push, release                                                                                                                                                                             | —                                                                                           |
 
 Each does the job it is best at: the cheap model does the volume, the expensive ones do little but
@@ -104,7 +104,8 @@ You: "let Qwen do this one"
   │
   ▼
 Qwen: reads RULES.md and the brief → codes step by step, commits, tests, writes report.md
-  │   its last line is "REPORT COMPLETE"
+  │   report-facts.cjs (the measured facts) → report-lint.cjs (until 0 problems)
+  │   → its last line is "REPORT COMPLETE"
   ▼
 run.sh: git-before/after, effort.txt (Qwen's own commits), status.txt (tokens, tool calls),
         INDEX.md (index.sh adds activity.txt: files read and edited, lines written)

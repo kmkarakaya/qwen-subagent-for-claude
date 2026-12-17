@@ -9,6 +9,7 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
 - `task.txt`: `mode` (`code` or `review`), `base` and `branch`.
 - `prompt.md`: the brief; its checklist items are `**C1.**`, `**C2.**`, ...
 - `report.md`: Qwen's report.
+- `facts.md` / `facts.txt`: what `report-facts.cjs` measured when Qwen ran it (commits, files, uncommitted files, test totals, an "Attention" list). Evidence, not proof: check that it was measured at the last commit (`head=`) and run `node .local/qwen/scripts/report-lint.cjs <task>` yourself; its problems and warnings are leads for check 1, and a missing `facts.md` is itself a finding (RULES.md asks for it).
 - `status.txt`: exit code, time, tokens, and `repo_changed`.
 - `effort.txt`: the commits Qwen made during the run and their files and lines, its merges and their conflict resolution, measured from git; `branch_*` is the whole branch, merged-in work included.
 - `activity.txt`: what Qwen did, from Qwen Code's records: tokens, tool calls, files read and edited, lines its tools wrote.

@@ -35,11 +35,10 @@
 //   were committed or rewritten (activity.cjs, from Qwen Code's own count).
 // - Binary files count as files with 0 lines. A pure rename is 1 file with 0 lines.
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
-const { PROJECT, QWEN, REPO, git, kv, runHeads, writeKv, taskDir } = require("./lib.cjs");
+const { PROJECT, QWEN, REPO, git, kv, runHeads, writeKv, taskDir, QWEN_TRAILER, samePath, patchId } = require("./lib.cjs");
 
 const VERSION = 3;
 const SLACK_S = 300;   // a commit's time and the run's start/end come from different clocks and steps
-const QWEN_TRAILER = /^Co-Authored-By:\s*Qwen\b/im;
 
 const gitIn = (cwd, ...a) => execFileSync("git", ["-c", "core.quotepath=false", ...a], { cwd, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 
@@ -78,19 +77,7 @@ function totals(files, prefix = "") {
 }
 
 // One commit: its parents, committer time and message.
-// Windows paths compare without case: git prints "C:/...", while a working folder can be "c:\\...", and a
-// case-sensitive compare made the setup's own repository look like someone else's (no commits counted).
-const samePath = (a, b) => {
-  const x = path.resolve(a), y = path.resolve(b);
-  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
-};
 
-// A commit's patch id: the same change has the same id under any hash, so a rebased copy is found.
-function patchId(cwd, sha) {
-  const patch = gitIn(cwd, "show", "--no-color", "--format=", sha);
-  const out = execFileSync("git", ["patch-id", "--stable"], { cwd, input: patch, encoding: "utf8", maxBuffer: 1 << 28 });
-  return out.trim().split(/\s+/)[0] || "";
-}
 
 function commitInfo(cwd, sha) {
   const [parents, time, authorTime, ...msg] = gitIn(cwd, "log", "-1", "--format=%P%n%ct%n%at%n%B", sha).split("\n");
