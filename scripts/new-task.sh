@@ -26,7 +26,7 @@ if [ -d "$lock" ] && ! kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev
 if [ "$mode" = "code" ]; then
   [ -z "$(git status --porcelain)" ] || { echo "working tree not clean; commit or stash first" >&2; exit 2; }
   git rev-parse --verify --quiet "$base" >/dev/null || { echo "unknown base: $base" >&2; exit 2; }
-  git switch -q -c "qwen/$task" "$base" || exit 1
+  git switch -q -c "qwen/$task" "$base" || { echo "cannot check out qwen/$task from $base (the branch may already exist)" >&2; exit 1; }
 fi
 
 mkdir -p "$tdir"
