@@ -5,20 +5,28 @@
 #   bash tests/pr-task-e2e.sh
 #
 # It needs bash, git and node, and nothing else: no network, no GitHub account, no real pull request
-# and no real repository. It builds a throwaway repository and a throwaway origin under tests/tmp/
-# from the scripts sitting next to this file, fakes `gh` with tests/fake-gh.cjs (loaded into the
-# scripts' node processes with NODE_OPTIONS --require; tests/bin/gh is only there so that pr-task.sh
-# finds a `gh` on PATH), and removes tests/tmp/ when it is done. It never touches the repository it
-# lives in, or any other.
+# and no real repository. It builds a throwaway project repository and a throwaway origin under
+# tests/tmp/ from the scripts sitting next to this file, fakes `gh` with tests/fake-gh.cjs (loaded
+# into the scripts' node processes with NODE_OPTIONS --require; tests/bin/gh is only there so that
+# pr-task.sh finds a `gh` on PATH), and removes tests/tmp/ when it is done. It never touches the
+# repository it lives in, or any other.
 #
-# Each case starts from a fresh throwaway repository, so nothing a case leaves behind can affect the
-# next one. Exit status 0 means every case behaved as the case says.
+# The sandbox is laid out the way the setup is installed (README, "Add `.local/` to your
+# `.gitignore`"): the project repository ignores `.local/`, and the setup inside it is its own clone,
+# with its own `.git` and its own tracked tasks/NEXT.md. That is what makes the leftovers of a run
+# land in two repositories — the branches in the project repository, tasks/NEXT.md in the setup's —
+# which a sandbox with the setup tracked by the project repository cannot show.
+#
+# Each case starts from a fresh throwaway pair of repositories, so nothing a case leaves behind can
+# affect the next one. Exit status 0 means every case behaved as the case says.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"   # tests/
 qwen="$(cd "$here/.." && pwd)"          # the setup under test
 tmp="$here/tmp"
-sb="$tmp/sandbox"                       # the throwaway repository
-remote="$tmp/remote.git"                # its throwaway origin
+sb="$tmp/sandbox"                       # the throwaway project repository
+setup="$sb/.local/qwen"                 # the setup, its own clone inside the project repository
+src="$tmp/setup"                        # the repository the setup is cloned from
+remote="$tmp/remote.git"                # the project repository's throwaway origin
 pr_json_file="$tmp/pr-42.json"
 notes_file="$tmp/notes.md"
 calls_file="$tmp/.gh-calls"
@@ -26,7 +34,9 @@ pr=42
 task_name="$(date '+%Y-%m-%d')-pr$pr"   # what new-task.sh names it: today's date plus the slug
 fails=0
 
-for p in "$sb" "$remote"; do
+# Every path this test removes, and the one rule about them: it must lie inside tests/tmp/.
+removable=("$setup" "$sb" "$src" "$remote")
+for p in "${removable[@]}"; do
   case "$p" in "$tmp"/*) ;; *) echo "refusing to remove $p (it is not inside $tmp)"; exit 1 ;; esac
 done
 
@@ -39,13 +49,13 @@ if ! msg="$(node "$qwen/scripts/pr-brief.cjs" --check 2>&1)"; then
   exit 1
 fi
 clean() {
-  for p in "$sb" "$remote"; do
+  for p in "${removable[@]}"; do
     case "$p" in "$tmp"/*) ;; *) echo "refusing to remove $p (it is not inside $tmp)"; exit 1 ;; esac
     [ -e "$p" ] && rm -rf "$p"
   done
 }
 clean
-mkdir -p "$tmp" "$sb/.local/qwen"
+mkdir -p "$tmp"
 printf 'Settle the index name before the review.\n' > "$notes_file"
 chmod +x "$here/bin/gh" 2>/dev/null
 
@@ -58,32 +68,52 @@ pr_json() {
 EOF
 }
 
+# The setup as its own repository, so that it can be cloned into the project repository the way the
+# install does it (INSTALL.md, S1).
+build_setup() {
+  mkdir -p "$src/tasks"
+  cp -r "$qwen/scripts" "$src/scripts"
+  # The setup's own .gitignore rules for a task folder, so that a case can leave one behind without
+  # dirtying its tree, and a tracked NEXT.md, so that the run's change to it is visible to git — in
+  # the repository the file lives in, which is the setup's.
+  printf 'tasks/*/\ntasks/*.txt\n' > "$src/.gitignore"
+  printf '# Next task\n\n(none yet)\n' > "$src/tasks/NEXT.md"
+  git -c init.defaultBranch=main -C "$src" init -q 2>/dev/null
+  git -C "$src" -c user.email=t@example.invalid -c user.name=test add -A 2>/dev/null
+  git -C "$src" -c user.email=t@example.invalid -c user.name=test -c commit.gpgsign=false \
+    commit -q -m "the setup under test" 2>/dev/null
+}
+
 new_sandbox() {
   clean
-  mkdir -p "$sb/.local/qwen/tasks"
-  cp -r "$qwen/scripts" "$sb/.local/qwen/scripts"
-  # The setup's own .gitignore rules for a task folder, so that a case can leave one behind without
-  # dirtying the tree, and a tracked NEXT.md, so that the run's change to it is visible to git.
-  printf 'tasks/*/\ntasks/*.txt\n' > "$sb/.local/qwen/.gitignore"
-  printf '# Next task\n\n(none yet)\n' > "$sb/.local/qwen/tasks/NEXT.md"
+  build_setup
+  # The project repository, which ignores the setup's folder exactly as the install tells you to
+  # (README, "Add `.local/` to your `.gitignore`"), and then the setup cloned inside it.
+  mkdir -p "$sb"
+  printf '.local/\n' > "$sb/.gitignore"
   git -c init.defaultBranch=main -C "$sb" init -q 2>/dev/null
   git -C "$sb" -c user.email=t@example.invalid -c user.name=test add -A 2>/dev/null
   git -C "$sb" -c user.email=t@example.invalid -c user.name=test -c commit.gpgsign=false \
-    commit -q -m "the setup under test" 2>/dev/null
+    commit -q -m "the project" 2>/dev/null
+  git clone -q "$src" "$setup" 2>/dev/null
   git init -q --bare "$remote" 2>/dev/null
   git -C "$sb" remote add origin "$remote"
   git -C "$sb" push -q origin HEAD:refs/heads/main 2>/dev/null
   git -C "$sb" push -q origin HEAD:refs/pull/$pr/head 2>/dev/null
 }
 
-# Everything a run could change, in a form two runs can be compared with. FETCH_HEAD is left out on
-# purpose: every fetch writes it, refused ones included, and nothing reads it after the run.
+# Everything a run could change, in a form two runs can be compared with: the project repository and
+# the setup's own repository, because a run writes a branch into the first and NEXT.md into the
+# second. FETCH_HEAD is left out on purpose: every fetch writes it, refused ones included, and nothing
+# reads it after the run.
 snap() {
   { git -C "$sb" status --porcelain
-    echo "-- refs"; git -C "$sb" for-each-ref --format='%(refname) %(objectname)'
+    echo "-- project refs"; git -C "$sb" for-each-ref --format='%(refname) %(objectname)'
     echo "-- HEAD"; git -C "$sb" rev-parse --abbrev-ref HEAD
-    echo "-- tasks"; ls "$sb/.local/qwen/tasks" 2>/dev/null || echo "(none)"
-    echo "-- NEXT.md"; git -C "$sb" hash-object .local/qwen/tasks/NEXT.md 2>/dev/null || echo "(none)"
+    echo "-- setup status"; git -C "$setup" status --porcelain
+    echo "-- setup refs"; git -C "$setup" for-each-ref --format='%(refname) %(objectname)'
+    echo "-- tasks"; ls "$setup/tasks" 2>/dev/null || echo "(none)"
+    echo "-- NEXT.md"; git -C "$setup" hash-object "$setup/tasks/NEXT.md" 2>/dev/null || echo "(none)"
     echo "-- origin refs"; git -C "$remote" for-each-ref --format='%(refname)'
   } 2>&1
 }
@@ -101,7 +131,7 @@ case_run() {   # case_run <fixture: the PR JSON, or "fail"> <expected exit> <arg
   printf '%s\n' "$out" | grep -v '^\[fake gh\]' | sed 's/^/  | /'
   [ "$code" = "$expect" ] || { echo "  FAIL: exit $code, expected $expect"; fails=$((fails + 1)); }
   if [ "$before" = "$after" ]; then
-    echo "  state: unchanged — no branch, no task folder, no change to NEXT.md, no change on origin"
+    echo "  state: unchanged — no branch in either repository, no task folder, no change to NEXT.md, no change on origin"
   else
     echo "  FAIL: the run changed something although it was refused:"
     diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | sed 's/^/    /'
@@ -215,12 +245,13 @@ out="$(FAKE_PR="$(pr_json)" FAKE_GH_FAIL_AFTER=1 FAKE_GH_FAIL_AFTER_FILE="$calls
 printf '%s\n' "$out" | sed 's/^/  | /'
 check_message "$out" "git branch -D pr-$pr,git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,git restore tasks/NEXT.md" ""
 [ "$code" != 0 ] || { echo "  FAIL: exit 0"; fails=$((fails + 1)); }
-echo "  (the cleanup it printed, run here in the throwaway repository:)"
+echo "  (the cleanup it printed, run here in the throwaway repositories:)"
 git -C "$sb" switch -q main 2>/dev/null
 git -C "$sb" branch -D "pr-$pr" "qwen/$task_name" 2>&1 | sed 's/^/  | /'
-rm -rf "$sb/.local/qwen/tasks/$task_name"
-git -C "$sb" checkout -q -- .local/qwen/tasks/NEXT.md 2>/dev/null
-echo "  after the cleanup: $(git -C "$sb" status --porcelain | wc -l) changed path(s): $(git -C "$sb" status --porcelain | tr '\n' ' ')"
+case "$setup/tasks/$task_name" in "$tmp"/*) rm -rf "$setup/tasks/$task_name" ;; *) echo "refusing to remove $setup/tasks/$task_name" ;; esac
+git -C "$setup" checkout -q -- tasks/NEXT.md 2>/dev/null
+echo "  after the cleanup: project repository $(git -C "$sb" status --porcelain | wc -l) changed path(s): $(git -C "$sb" status --porcelain | tr '\n' ' ')"
+echo "  after the cleanup: setup $(git -C "$setup" status --porcelain | wc -l) changed path(s): $(git -C "$setup" status --porcelain | tr '\n' ' ')"
 echo "  branches: $(git -C "$sb" branch --list | tr '\n' ' ')"
 
 echo
@@ -256,7 +287,8 @@ printf '  | %s\n' "$(grep -m1 '^The CHANGELOG entry' "$brief" 2>/dev/null)"
 printf '  | %s\n' "$(grep -m1 '^## Maintainer' "$brief" 2>/dev/null)"
 printf '  | %s\n' "$(grep -A2 -m1 '^## Maintainer' "$brief" 2>/dev/null | tail -1)"
 
-clean
-if [ "${KEEP_TMP:-0}" = 1 ]; then echo "tests/tmp/ kept (KEEP_TMP=1)"; else echo "tests/tmp/ removed"; fi
+# KEEP_TMP=1 leaves the last sandbox in place, to look at what a run wrote; without it nothing is
+# left, and `clean` used to run before this test, so the option did nothing.
+if [ "${KEEP_TMP:-0}" = 1 ]; then echo "tests/tmp/ kept (KEEP_TMP=1)"; else clean; echo "tests/tmp/ removed"; fi
 printf '\nfailures: %d\n' "$fails"
 [ "$fails" = 0 ]
