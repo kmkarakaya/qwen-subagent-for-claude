@@ -149,6 +149,10 @@ npm, node:test) with this project's, keeping the shape of the block. What each f
   node .local/qwen/scripts/pr-brief.cjs --check
   ```
 
+  `--check` runs every refusal `pr-task.sh` has (this block, the notes file, and the checks on the
+  pull request's own data) and writes nothing; `pr-task.sh` runs it before it creates anything, so a
+  refused pull request leaves no branch, no task folder and no change to `tasks/NEXT.md`.
+
 Also update the comment above the block: it should say what the values describe now, not RAGStation.
 
 **Check:**
