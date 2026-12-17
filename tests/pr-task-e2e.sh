@@ -29,6 +29,15 @@ fails=0
 for p in "$sb" "$remote"; do
   case "$p" in "$tmp"/*) ;; *) echo "refusing to remove $p (it is not inside $tmp)"; exit 1 ;; esac
 done
+
+# pr-task.sh refuses a PROJECT.pr that is not filled in, and every case here has to get past that
+# refusal, so say so instead of failing thirteen cases with the same message.
+if ! msg="$(node "$qwen/scripts/pr-brief.cjs" --check 2>&1)"; then
+  echo "the setup's PROJECT.pr is not filled in, so pr-task.sh refuses every case of this test:"
+  printf '%s\n' "$msg" | sed 's/^/  | /'
+  echo "Fill it in (INSTALL.md, S2) and run this test again."
+  exit 1
+fi
 clean() {
   for p in "$sb" "$remote"; do
     case "$p" in "$tmp"/*) ;; *) echo "refusing to remove $p (it is not inside $tmp)"; exit 1 ;; esac
