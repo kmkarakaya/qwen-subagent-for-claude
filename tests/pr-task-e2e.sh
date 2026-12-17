@@ -262,6 +262,28 @@ echo
 echo "### the failures that cannot be refused — the message must name exactly what was left"
 
 echo
+echo "=== creating pr-42 itself fails, so there is nothing of this run's to name"
+new_sandbox
+# A stale lock file where the branch would be written makes `git branch pr-42 <sha>` fail with exit
+# 128 and leaves the repository untouched, which is what a failure to make the first thing of the run
+# looks like from here: no branch, no task folder and NEXT.md as it was.
+mkdir -p "$sb/.git/refs/heads" && : > "$sb/.git/refs/heads/pr-$pr.lock"
+before="$(snap)"
+out="$(FAKE_PR="$(pr_json)" bash "$sb/.local/qwen/scripts/pr-task.sh" "$pr" 2>&1)"; code=$?
+after="$(snap)"
+printf '%s\n' "$out" | grep -v '^\[fake gh\]' | sed 's/^/  | /'
+[ "$code" = 6 ] || { echo "  FAIL: exit $code, expected 6"; fails=$((fails + 1)); }
+check_message "$out" "Nothing of this run's is left" "git branch -D,task folder,$setup_rel/tasks/NEXT.md"
+if [ "$before" = "$after" ]; then
+  echo "  state: unchanged — no branch, no task folder, no change to NEXT.md, no change on origin"
+else
+  echo "  FAIL: the failed run changed something:"
+  diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | sed 's/^/    /'
+  fails=$((fails + 1))
+fi
+echo "  exit=$code"
+
+echo
 echo "=== gh drops out while the brief is written, and this run made pr-42"
 new_sandbox
 echo 0 > "$calls_file"
