@@ -140,6 +140,9 @@ npm, node:test) with this project's, keeping the shape of the block. What each f
     and `{url}`. Ask the human what their project writes there; delete the field for a project that
     credits no one, and the brief then has no CHANGELOG step.
 
+  The values in this field are the maintainer's own; what the pull request itself says (its title,
+  body and comments) the script writes as the contributor's quoted data, never as instructions.
+
   Check it fills in before the first pull-request task:
 
   ```bash
