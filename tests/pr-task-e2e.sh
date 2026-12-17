@@ -235,6 +235,30 @@ PREP='mkdir -p "$sb/.local/qwen/.lock" && echo $$ > "$sb/.local/qwen/.lock/pid" 
   case_run "$(pr_json)" 3 "$pr"
 
 echo
+echo "### the refusal of new-task.sh, which pr-task.sh calls twice, and which its own arguments cannot reach"
+
+echo
+echo "=== new-task.sh is given --check as the base of --code, so --check is taken for a branch name"
+new_sandbox
+before="$(snap)"
+out="$(bash "$setup/scripts/new-task.sh" "pr$pr" --code --check 2>&1)"; code=$?
+after="$(snap)"
+printf '%s\n' "$out" | sed 's/^/  | /'
+[ "$code" = 2 ] || { echo "  FAIL: exit $code, expected 2"; fails=$((fails + 1)); }
+# Both the refusal and the accident it replaces exit 2, so the exit code alone does not tell them
+# apart: the message has to say that the base is not a branch name, not "unknown base".
+printf '%s\n' "$out" | grep -qF -- "--check is not a branch name" \
+  || { echo "  FAIL: the message does not say that --check is not a branch name"; fails=$((fails + 1)); }
+if [ "$before" = "$after" ]; then
+  echo "  state: unchanged — no branch, no task folder, no change to NEXT.md"
+else
+  echo "  FAIL: the refusal changed something:"
+  diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | sed 's/^/    /'
+  fails=$((fails + 1))
+fi
+echo "  exit=$code"
+
+echo
 echo "### the failures that cannot be refused — the message must name exactly what was left"
 
 echo

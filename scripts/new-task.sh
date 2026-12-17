@@ -3,7 +3,9 @@
 #   Creates .local/qwen/tasks/<YYYY-MM-DD>-<slug>/ with task.txt and a prompt.md skeleton, and points
 #   tasks/NEXT.md at it.
 #   --code <base>: code task; also creates and checks out branch qwen/<task> from <base>
-#                  (the working tree must be clean; Qwen never switches branches itself).
+#                  (the working tree must be clean; Qwen never switches branches itself). The base is
+#                  a branch name: one that starts with -- is refused, so that `--code --check` cannot
+#                  read the option as the base and drop it in silence.
 #   --check: runs every refusal this script has that does not need the base branch — the slug, the
 #            lock, and a task name whose folder or qwen/<task> branch is already taken — prints the
 #            task name it would use, and writes nothing. The base branch is not looked at: the caller
@@ -25,6 +27,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$slug" ] || { usage; exit 2; }
 case "$slug" in *[!a-z0-9-]*|"") echo "slug: lower case letters, digits and - only" >&2; exit 2;; esac
+# --code takes the branch name as its argument, so an argument that looks like an option is a mistake:
+# `--code --check` would otherwise read --check as the base and drop --check without saying so.
+case "$base" in "" ) ;; --*) echo "--code: $base is not a branch name" >&2; exit 2 ;; esac
 
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen
 repo="$(cd "$dir/../.." && pwd)"
