@@ -139,9 +139,9 @@ function section(tasksDir) {
     `| Tests the checks ran | ${q.tested ? `${q.pass} / ${q.total} passed` : DASH} (${q.tested} tasks) |`, "",
     "Each figure counts only the tasks that have it: no accepted `score.json`, no verdict in `check.txt` or",
     "no `checks.txt` leaves a task out of that figure, and it is never counted as a zero.", "");
-  const HEADS = ["Task", "Code review score", "Defects found in code review", "Cached read", "New read", "Written"];
-  L.push("### Per task", "", `| ${HEADS.join(" | ")} |`, `|---|---:|---|---:|---:|---:|`);
-  for (const r of rows) L.push(`| ${r.task} | ${r.total == null ? DASH : r.total} | ${r.decision || DASH} | ${KEYS.map((key) => cell(r, key)).join(" | ")} |`);
+  const HEADS = ["#", "Task", "Code review score", "Defects found in code review", "Cached read", "New read", "Written"];
+  L.push("### Per task", "", `| ${HEADS.join(" | ")} |`, `|---:|---|---:|---|---:|---:|---:|`);
+  rows.forEach((r, i) => L.push(`| ${rows.length - i} | ${r.task} | ${r.total == null ? DASH : r.total} | ${r.decision || DASH} | ${KEYS.map((key) => cell(r, key)).join(" | ")} |`));
   L.push("", "Each cell is *without → with*, the cloud side without Qwen and the cloud side with it, and the",
     `share of the first that moved to the local model. ${DASH} = not measured: the task's files do not carry`,
     "that side. Such a task is in this table and out of the totals above.", "");
