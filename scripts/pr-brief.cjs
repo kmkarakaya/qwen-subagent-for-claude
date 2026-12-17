@@ -5,6 +5,14 @@
 //   <pr>         the pull request number
 //   --notes <f>  a file with the maintainer's own text (decisions, constraints); inserted verbatim
 //                under "## Maintainer's notes". Without it that section is not written.
+//   node .local/qwen/scripts/pr-brief.cjs --check [<pr>] [--notes <file>]
+//   Runs every refusal — PROJECT.pr, the notes file, and the checks on the pull request's own data —
+//   and nothing else: it reads, it does not write. pr-task.sh runs it with the pull request number
+//   before it creates anything, so a refused pull request leaves no branch, no task folder and no
+//   change to tasks/NEXT.md; the same checks run again here when the brief is written, from the same
+//   functions, so no rule exists twice. With a pull request number it prints that pull request's JSON
+//   (pr-task.sh takes the base branch out of it, so the pull request is read once), otherwise it
+//   only says the project values are filled in.
 // What it reads: `gh pr view <pr>` and `gh pr list --state open` for the facts about the pull
 // request, git for the commits on top of the base branch, and PROJECT.pr at the top of lib.cjs for
 // every value that belongs to one project. Nothing here names a project, and nothing is left blank:
@@ -17,6 +25,7 @@ const fs = require("fs"), { execFileSync } = require("child_process");
 const { PROJECT, REPO, git, taskDir } = require("./lib.cjs");
 
 const FIELDS = "number,title,url,state,isDraft,author,baseRefName,headRefName,headRepositoryOwner,headRepository,isCrossRepository,closingIssuesReferences";
+const USAGE = "usage: pr-brief.cjs <task> <pr> [--notes <file>]  |  pr-brief.cjs --check [<pr>] [--notes <file>]";
 const die = (code, msg) => { console.error(msg); process.exit(code); };
 const gh = (args) => JSON.parse(execFileSync("gh", args, { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] }));
 // A value from gh is the contributor's data, not the maintainer's words. data() shows it as one
@@ -33,6 +42,10 @@ const data = (v) => {
 };
 const list = (a) => a.map((p) => `#${Number(p.number)} (${data(p.title)})`).join(", ");
 
+// The refusals, in one place each, so that pr-task.sh can run them all before the first thing is
+// created and main() runs exactly the same ones when it writes the brief.
+const CREDIT_PLACEHOLDERS = ["{author}", "{number}", "{url}"];
+
 // The project values, checked. pr-task.sh runs this before it creates anything, so a PROJECT.pr that
 // is not filled in stops the run instead of leaving a task folder without its brief.
 function projectValues() {
@@ -40,7 +53,39 @@ function projectValues() {
   const missing = ["agentBrief", "principles", "verify"].filter((k) => !P[k] || (Array.isArray(P[k]) && !P[k].length));
   if (missing.length) die(2, `PROJECT.pr is incomplete in scripts/lib.cjs: ${missing.map((k) => "PROJECT.pr." + k).join(", ")} is missing. The comment above the PROJECT block says what to write for your project.`);
   if (P.credit !== undefined && typeof P.credit !== "string") die(2, "PROJECT.pr.credit must be a string, or no field at all");
+  const unknown = [...new Set(String(P.credit ?? "").match(/\{[A-Za-z_][A-Za-z0-9_]*\}/g) || [])].filter((p) => !CREDIT_PLACEHOLDERS.includes(p));
+  if (unknown.length) die(2, `PROJECT.pr.credit keeps a placeholder pr-brief.cjs does not fill: ${unknown.join(", ")}; it understands {author}, {number}, {url}`);
   return P;
+}
+
+const readPr = (prArg) => {
+  try { return gh(["pr", "view", prArg, "--json", FIELDS]); }
+  catch { die(5, `cannot read pull request #${prArg} with gh: does it exist in this repository's remote? (gh auth status)`); }
+};
+
+// The pull request's own data, checked. data() quotes every value that is free text; these three are
+// printed where quoting alone would not be enough — in command lines (base) or as a mention and a
+// link (login, url) — so the script refuses a name it cannot show safely instead of guessing. A base
+// branch already exists in the target repository (only write access there can create it); a head
+// branch is only quoted, never commanded, so data() is enough for it.
+function checkPr(prArg, pr) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(String(pr.baseRefName ?? "")))
+    die(5, `the base branch of PR #${prArg} holds characters that cannot be shown safely in the brief's commands (letters, digits and . _ - / only); if the name is right, create the task by hand with new-task.sh`);
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(String(pr.author?.login ?? "")))
+    die(5, `PR #${prArg}: the author login is outside GitHub's own charset (letters, digits and hyphens), so the brief cannot show it safely`);
+  if (/[\s`]/.test(String(pr.url ?? "")))
+    die(5, `PR #${prArg}: the pull request URL holds whitespace or a backtick, so the brief cannot show it safely`);
+}
+
+// The maintainer's own text, verbatim under "## Maintainer's notes". One place reads and judges it,
+// whether pr-task.sh asks first or the brief is being written.
+function readNotes(file) {
+  let text;
+  try { text = fs.readFileSync(file, "utf8"); }
+  catch { die(2, `the notes file is missing or unreadable: ${file}`); }
+  const notes = text.replace(/\s+$/, "");
+  if (!notes.trim()) die(2, `the notes file is empty: ${file}`);
+  return notes;
 }
 
 // The whole brief, from the values main() gathered. Kept apart from main() so a test can render it
@@ -80,33 +125,39 @@ function buildBrief({ P, task, n, pr, local, remote, stack, commits, credit, not
   return { lines: out, stepCount: steps.length };
 }
 
-function main([task, prArg, ...rest]) {
-  if (task === "--check") { projectValues(); console.log("PROJECT.pr is filled in"); return; }
-  if (!task || !/^\d+$/.test(prArg || "") || (rest[0] && rest[0] !== "--notes") || (rest[0] && !rest[1]) || rest.length > 2)
-    die(2, "usage: pr-brief.cjs <task> <pr> [--notes <file>]  |  pr-brief.cjs --check");
-  const notes = rest[0] ? fs.readFileSync(rest[1], "utf8").replace(/\s+$/, "") : "";
-  if (rest[0] && !notes.trim()) die(2, `the notes file is empty: ${rest[1]}`);
+function main([first, prArg, ...rest]) {
+  // --check [<pr>] [--notes <file>]: every refusal, and nothing else. pr-task.sh runs it before it
+  // creates anything; with a pull request number it also hands that pull request back on stdout.
+  if (first === "--check") {
+    let checkPr_ = null, notesFile = null;
+    const args = [prArg, ...rest].filter((a) => a !== undefined);
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === "--notes") { if (!args[i + 1]) die(2, USAGE); notesFile = args[++i]; }
+      else if (args[i].startsWith("-")) die(2, USAGE);
+      else if (checkPr_ === null) checkPr_ = args[i];
+      else die(2, USAGE);
+    }
+    projectValues();
+    const notes = notesFile ? readNotes(notesFile) : "";
+    if (!checkPr_) { console.log("PROJECT.pr is filled in"); return; }
+    if (!/^\d+$/.test(checkPr_)) die(2, USAGE);
+    const pr = readPr(checkPr_);
+    checkPr(checkPr_, pr);
+    console.log(JSON.stringify(pr));
+    return;
+  }
+  if (!first || !/^\d+$/.test(prArg || "") || (rest[0] && rest[0] !== "--notes") || (rest[0] && !rest[1]) || rest.length > 2)
+    die(2, USAGE);
+  const task = first;
+  const notes = rest[0] ? readNotes(rest[1]) : "";
 
   const P = projectValues();
 
-  let pr;
-  try { pr = gh(["pr", "view", prArg, "--json", FIELDS]); }
-  catch { die(5, `cannot read pull request #${prArg} with gh: does it exist in this repository's remote? (gh auth status)`); }
+  const pr = readPr(prArg);
+  checkPr(prArg, pr);
   const n = Number(pr.number), head = pr.headRefName, login = pr.author.login, url = pr.url;
-  // data() quotes every value that is free text. These three are printed where quoting alone would
-  // not be enough — in command lines (base) or as a mention and a link (login, url) — so the script
-  // refuses a name it cannot show safely instead of guessing. A base branch already exists in the
-  // target repository (only write access there can create it); a head branch is only quoted, never
-  // commanded, so data() is enough for it.
-  if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(pr.baseRefName))
-    die(5, `the base branch of PR #${prArg} holds characters that cannot be shown safely in the brief's commands (letters, digits and . _ - / only); if the name is right, create the task by hand with new-task.sh`);
-  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(login))
-    die(5, `PR #${prArg}: the author login is outside GitHub's own charset (letters, digits and hyphens), so the brief cannot show it safely`);
-  if (/[\s`]/.test(String(url)))
-    die(5, `PR #${prArg}: the pull request URL holds whitespace or a backtick, so the brief cannot show it safely`);
   const local = `pr-${n}`, remote = PROJECT.remote;
   const credit = P.credit === undefined ? "" : P.credit.replace(/\{author\}/g, login).replace(/\{number\}/g, String(n)).replace(/\{url\}/g, url);
-  if (/\{[a-z]+\}/i.test(credit)) die(2, `PROJECT.pr.credit keeps a placeholder pr-brief.cjs does not fill: it understands {author}, {number}, {url}`);
 
   // Stacked pull requests. GitHub reports no dependency between pull requests, so the stack can only
   // be guessed: the pull requests based on this head branch, and the other open ones of the same fork.
@@ -136,4 +187,7 @@ if (require.main === module) {
   try { const r = main(process.argv.slice(2)); if (r) console.log(`brief: ${r.file} (${r.steps} checklist items)`); }
   catch (e) { die(1, e.message); }
 }
-module.exports = { main, buildBrief, data, list, projectValues };
+// main, buildBrief, data, list: the generator, renderable without gh, a task or a branch.
+// projectValues, readPr, checkPr, readNotes: the refusals, which pr-task.sh runs before it creates
+// anything (`--check`), so each rule exists once, here.
+module.exports = { main, buildBrief, data, list, projectValues, readPr, checkPr, readNotes, USAGE };
