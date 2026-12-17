@@ -9,10 +9,15 @@
 //   the head before it (git-before.txt / git-after.txt), committed between the run's start and end
 //   (status.txt) with a few minutes' slack. Qwen commits on its own branch, so its commits are that line.
 //   A merge Qwen makes puts the merged branch on the second parent: the base branch's commits, or the
-//   contributor's, are never counted as Qwen's. The time window drops commits a fast-forward brought in.
-// - In the setup's own repository (this folder, when it is a git repository of its own): commits made
-//   during the run that carry Qwen's trailer (`Co-Authored-By: Qwen`, docs/RULES.md), on any local
-//   branch. A task that improves the setup works there, and the project repository does not move.
+//   contributor's, are never counted as Qwen's. The time window drops commits a fast-forward brought in,
+//   and a non-merge commit without Qwen's trailer (`Co-Authored-By: Qwen`, docs/RULES.md) is someone
+//   else's even inside the window, e.g. a squash merge on main pulled into a review task's checkout
+//   (since version 3). Qwen's merges are not always signed, so a merge is counted by the window alone.
+// - In the setup's own repository (this folder, when it is a git repository of its own): commits with
+//   Qwen's trailer on any local branch, authored during the run. A task that improves the setup works
+//   there, and the project repository does not move. Version 3 goes by the author time and counts a
+//   change once by its patch id: a rebase rewrites the committer time and copies the change onto new
+//   hashes, and version 2 counted the rebased copies again for whatever task ran at the rebase.
 //
 // What is counted
 // - Qwen's commits (merges apart): files, and lines from `git diff -U0` against the commit's first parent.
@@ -32,7 +37,7 @@
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const { PROJECT, QWEN, REPO, git, kv, runHeads, writeKv, taskDir } = require("./lib.cjs");
 
-const VERSION = 2;
+const VERSION = 3;
 const SLACK_S = 300;   // a commit's time and the run's start/end come from different clocks and steps
 const QWEN_TRAILER = /^Co-Authored-By:\s*Qwen\b/im;
 
@@ -73,9 +78,23 @@ function totals(files, prefix = "") {
 }
 
 // One commit: its parents, committer time and message.
+// Windows paths compare without case: git prints "C:/...", while a working folder can be "c:\\...", and a
+// case-sensitive compare made the setup's own repository look like someone else's (no commits counted).
+const samePath = (a, b) => {
+  const x = path.resolve(a), y = path.resolve(b);
+  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
+
+// A commit's patch id: the same change has the same id under any hash, so a rebased copy is found.
+function patchId(cwd, sha) {
+  const patch = gitIn(cwd, "show", "--no-color", "--format=", sha);
+  const out = execFileSync("git", ["patch-id", "--stable"], { cwd, input: patch, encoding: "utf8", maxBuffer: 1 << 28 });
+  return out.trim().split(/\s+/)[0] || "";
+}
+
 function commitInfo(cwd, sha) {
-  const [parents, time, ...msg] = gitIn(cwd, "log", "-1", "--format=%P%n%ct%n%B", sha).split("\n");
-  return { sha, parents: parents.trim().split(/\s+/).filter(Boolean), time: Number(time), message: msg.join("\n") };
+  const [parents, time, authorTime, ...msg] = gitIn(cwd, "log", "-1", "--format=%P%n%ct%n%at%n%B", sha).split("\n");
+  return { sha, parents: parents.trim().split(/\s+/).filter(Boolean), time: Number(time), authorTime: Number(authorTime), message: msg.join("\n") };
 }
 
 // Adds a commit's own changes (against its first parent) to `files`, keyed so that the two repositories
@@ -105,6 +124,11 @@ function measure(dir) {
   for (const sha of line) {
     const c = commitInfo(REPO, sha);
     if (!inRun(c)) continue;
+    // Qwen signs the commits it writes (docs/RULES.md); one without the trailer that still lies on this line
+    // in the window is someone else's, e.g. the maintainer's squash merge on main that a pull brought into a
+    // review task's checkout. Its merges are not always signed (git's own "Merge remote-tracking branch"
+    // message), and nobody else merges on the task branch, so a merge is counted by the window alone.
+    if (c.parents.length < 2 && !QWEN_TRAILER.test(c.message)) continue;
     if (c.parents.length > 1) {
       merges++;
       try { parseDiff(git("show", "--remerge-diff", "--format=", "-U0", "--no-color", sha), mergeFiles); }
@@ -114,13 +138,22 @@ function measure(dir) {
 
   // The setup's own repository, when it is one: commits with Qwen's trailer made during the run.
   let setupRepo = false;
-  try { setupRepo = path.resolve(gitIn(QWEN, "rev-parse", "--show-toplevel").trim()) === path.resolve(QWEN); } catch {}
-  if (setupRepo && path.resolve(QWEN) !== path.resolve(REPO)) {
-    const since = `@${Math.floor(start - SLACK_S)}`, until = `@${Math.ceil(end + SLACK_S)}`;
-    const shas = gitIn(QWEN, "log", "--branches", "--no-merges", "--format=%H", `--since=${since}`, `--until=${until}`).split("\n").filter(Boolean);
+  try { setupRepo = samePath(gitIn(QWEN, "rev-parse", "--show-toplevel").trim(), QWEN); } catch {}
+  if (setupRepo && !samePath(QWEN, REPO)) {
+    // By the author time, which a rebase keeps: a rebase or a rebase-merge later rewrites the committer time,
+    // and counting by that would move Qwen's commits to whichever task ran when they were rebased. The same
+    // change then sits on several branches under several hashes (the old branch, a backup, main after the
+    // merge), so it is counted once, by its patch id. `--since` (committer time) only narrows the search:
+    // a commit's committer time is never earlier than its author time.
+    const since = `@${Math.floor(start - SLACK_S)}`;
+    const shas = gitIn(QWEN, "log", "--branches", "--no-merges", "--format=%H", `--since=${since}`).split("\n").filter(Boolean);
+    const seen = new Set();
     for (const sha of shas) {
       const c = commitInfo(QWEN, sha);
-      if (!inRun(c) || !QWEN_TRAILER.test(c.message)) continue;
+      if (!(c.authorTime >= start - SLACK_S && c.authorTime <= end + SLACK_S) || !QWEN_TRAILER.test(c.message)) continue;
+      const id = patchId(QWEN, sha) || sha;
+      if (seen.has(id)) continue;
+      seen.add(id);
       setupCommits++; addCommit(QWEN, c, files, (f) => `<setup>/${f}`);
     }
   }
