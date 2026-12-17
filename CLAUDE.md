@@ -121,8 +121,8 @@ server, another provider — works here; the scripts do not care.
 4. **Check.** Spawn a Sonnet 5.5 agent with "Follow `.local/qwen/docs/CHECK.md` for task `<task>`" and nothing about the expected result.
    - For code tasks I also read `git diff <base>..qwen/<task>` myself.
    - `check.txt` is written by `report-check.cjs`, which the agent runs (CHECK.md step 7); I never write it. If it is missing, I ask the agent to finish step 7.
-   - Then I run `node .local/qwen/scripts/check-cost.cjs <task> <agentId>` with the agent id the Agent tool returned. Do not use the notification's `subagent_tokens`: it is only the size of the agent's last model call (checked 2026-12-11: 91k there, 1.6M tokens read over 22 calls).
-   - Then I run `bash .local/qwen/scripts/index.sh`.
+   - Then I run `node .local/qwen/scripts/check-cost.cjs <task> <agentId> && bash .local/qwen/scripts/index.sh`, always as one command, with the agent id the Agent tool returned. Do not use the notification's `subagent_tokens`: it is only the size of the agent's last model call (checked 2026-12-11: 91k there, 1.6M tokens read over 22 calls).
+   - Run that pair only after the agent's "finished" notification. Its report can arrive earlier while it is still working; if I recorded the cost then, I run the pair again. Run separately, `index.sh` was skipped twice in one session (2026-12-17) and INDEX.md showed stale costs.
 5. **Wrap-up.** Summarise for the user in the language they write to you in (score, problems). Push and PR only with the user's OK.
    - My own cost is measured too (INDEX "Orchestration"), and its average context grows with the session's length. A Qwen task is cheaper in a short session of its own than in a long mixed one.
 
