@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Test stub of the GitHub CLI. pr-task.sh only asks whether `gh` is on PATH; every call it really
+# makes goes through node, which on Windows cannot run this file, so those are answered by
+# tests/fake-gh.cjs instead. This one answers the same environment for a call made from bash, and it
+# never touches the network.
+set -u
+case "$1 ${2:-}" in
+  "pr view") printf '%s' "${FAKE_PR:?FAKE_PR is not set}" ;;
+  "pr list") printf '[]' ;;
+  *) echo "gh stub: unhandled call: $*" >&2; exit 1 ;;
+esac
