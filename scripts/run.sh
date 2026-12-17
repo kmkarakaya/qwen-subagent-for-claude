@@ -5,7 +5,8 @@
 # task needs. A limit picked per task is a guess, and a wrong guess cut a productive run and showed up as
 # Qwen's failure in the score. To stop a run by hand, kill the qwen process (watch.mjs shows what it does).
 # Claude starts this with run_in_background and is notified when it exits. Run it in Git Bash.
-# Output in tasks/<task>/: run.log, status.txt, git-before.txt, git-after.txt, effort.txt, session-<id>.jsonl.
+# Output in tasks/<task>/: run.log, status.txt, git-before.txt, git-after.txt, effort.txt, session-<id>.jsonl
+# (and activity.txt, which index.sh writes from the usage record and that transcript).
 # A re-run first moves the previous run's files to tasks/<task>/previous-runs/<time>/.
 set -u
 [ $# -eq 1 ] || { echo "usage: run.sh <task> (runs have no turn or time limit; drop the extra arguments)" >&2; exit 2; }

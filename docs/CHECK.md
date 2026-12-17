@@ -10,7 +10,8 @@ You are checking the work of a small local model (Qwen) on the task in `.local/q
 - `prompt.md`: the brief; its checklist items are `**C1.**`, `**C2.**`, ...
 - `report.md`: Qwen's report.
 - `status.txt`: exit code, time, tokens, and `repo_changed`.
-- `effort.txt`: commits, files and lines changed, measured from git.
+- `effort.txt`: the commits Qwen made during the run and their files and lines, its merges and their conflict resolution, measured from git; `branch_*` is the whole branch, merged-in work included.
+- `activity.txt`: what Qwen did, from Qwen Code's records: tokens, tool calls, files read and edited, lines its tools wrote.
 - `git-before.txt` and `git-after.txt`: recorded by the launcher, not by Qwen.
 - `session-*.jsonl`: Qwen's full transcript, including every command it ran and its output.
 - For code tasks, on the checked-out task branch:
