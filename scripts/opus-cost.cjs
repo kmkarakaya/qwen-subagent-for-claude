@@ -10,7 +10,8 @@
 //     a write into the task's own folder (an Edit/Write whose file_path is tasks/<task>/..., or a shell
 //       command redirecting into it, e.g. the verdict written to tasks/<task>/check.txt);
 //     a setup script run with the task as its argument (run.sh, checks.cjs, check-cost.cjs, score.cjs,
-//       stall-watch.sh, ... — the arguments up to the first flag);
+//       stall-watch.sh, ... — the arguments up to the first flag), or pr-task.sh creating it (its
+//       --slug, or pr<number> without one);
 //     the checking agent launched for it (an Agent/Task call).
 //   Reading a task's files, listing its folder or quoting it in a brief, a plan or a memory note is a
 //   *mention*, not work on it: later sessions that use a finished task as an example would otherwise be
@@ -56,9 +57,18 @@ const INFRA_FILE = /[\\/]\.local[\\/]qwen[\\/](?!tasks[\\/])[^\\/]/i;
 const ms = (o) => (o.timestamp ? Date.parse(o.timestamp) : NaN);
 
 // The arguments of every `scripts/<file>` in a shell command, up to the first flag: what a script was run on.
+// pr-task.sh takes a pull request number, not the task: the task it creates is named by --slug, or
+// pr<number> without one, so that name is what it acts on.
 function scriptArgs(command) {
-  return [...String(command).matchAll(/scripts[\\/][^\s;|&]*?\.(?:cjs|mjs|sh)\b((?:\s+[^\s;|&]+)*)/g)]
-    .flatMap((m) => { const a = []; for (const t of m[1].trim().split(/\s+/).filter(Boolean)) { if (t.startsWith("-")) break; a.push(t); } return a; })
+  return [...String(command).matchAll(/scripts[\\/]([^\s;|&]*?\.(?:cjs|mjs|sh))\b((?:\s+[^\s;|&]+)*)/g)]
+    .flatMap((m) => {
+      const toks = m[2].trim().split(/\s+/).filter(Boolean);
+      if (/(^|[\\/])pr-task\.sh$/.test(m[1])) {
+        const i = toks.indexOf("--slug"), n = toks.find((t) => /^\d+$/.test(t));
+        return i >= 0 && toks[i + 1] ? [toks[i + 1]] : n ? [`pr${n}`] : [];
+      }
+      const a = []; for (const t of toks) { if (t.startsWith("-")) break; a.push(t); } return a;
+    })
     .join(" ");
 }
 

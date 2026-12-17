@@ -106,7 +106,8 @@ You: "let Qwen do this one"
 Qwen: reads RULES.md and the brief → codes step by step, commits, tests, writes report.md
   │   its last line is "REPORT COMPLETE"
   ▼
-run.sh: git-before/after, effort.txt, status.txt (tokens, tool calls), INDEX.md
+run.sh: git-before/after, effort.txt (Qwen's own commits), status.txt (tokens, tool calls),
+        INDEX.md (index.sh adds activity.txt: files read and edited, lines written)
   │
   ▼
 [4] Checker: follows CHECK.md → checks.cjs (tests) → score.json (judgements with evidence only)
