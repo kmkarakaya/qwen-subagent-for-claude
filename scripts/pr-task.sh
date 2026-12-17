@@ -18,7 +18,9 @@
 #   base branch are refused. Every one of them happens before the first thing is created, so a refused
 #   pull request leaves no branch, no task folder and no change to tasks/NEXT.md. The first thing this
 #   script creates is the branch pr-<pr>; a failure from there on measures what is there and says how
-#   to remove it, whether or not this run made pr-<pr> itself.
+#   to remove it, whether or not this run made pr-<pr> itself. Every leftover is measured in the
+#   repository it lives in: the branches here, in this repository, and tasks/NEXT.md in the setup's own
+#   clone, which the project repository does not track.
 #   Exit codes: 2 usage, 3 another run holds the lock, 4 gh is missing, 5 the pull request could not
 #   be read or its data was refused, 6 the repository is not ready (a dirty tree, a pr-<pr> branch
 #   that differs, no base), 1 a failure after the first thing was created.
@@ -48,6 +50,9 @@ fi
 
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen
 repo="$(cd "$dir/../.." && pwd)"
+# Where the setup sits inside the project repository, for the messages below; the whole path when it
+# does not sit inside it.
+rel="${dir#"$repo/"}"
 command -v gh >/dev/null 2>&1 || { echo "gh (the GitHub CLI) is not on PATH; pr-task.sh reads the pull request with it. Install gh, or create the task with new-task.sh and write the brief by hand." >&2; exit 4; }
 lock="$dir/.lock"
 if [ -d "$lock" ] && ! kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev/null; then rm -rf "$lock"; fi
@@ -108,8 +113,12 @@ abandon() {   # abandon <exit code> <what went wrong>
   if [ -e "$dir/tasks/$task" ]; then
     made="$made"'  task folder .local/qwen/tasks/'"$task"'  —  delete the folder'$'\n'
   fi
-  if [ -n "$(git status --porcelain -- "${dir#"$repo/"}/tasks/NEXT.md")" ]; then
-    made="$made"'  tasks/NEXT.md  —  it points at that task: git restore tasks/NEXT.md, then point it at the task you meant'$'\n'
+  # The branches and the task folder are in this repository, so this repository is where they are
+  # measured. NEXT.md is not: the setup is a clone of its own inside the project repository, whose
+  # .gitignore excludes .local/, so its status has to be read with -C. The path is given relative to
+  # that directory, which makes the same line right whether or not the setup has a .git of its own.
+  if [ -n "$(git -C "$dir" status --porcelain -- tasks/NEXT.md)" ]; then
+    made="$made"'  '"$rel"'/tasks/NEXT.md  —  it points at that task: git -C '"$rel"' restore tasks/NEXT.md, then point it at the task you meant'$'\n'
   fi
   if [ -n "$made" ]; then
     echo "Left behind by this run:" >&2

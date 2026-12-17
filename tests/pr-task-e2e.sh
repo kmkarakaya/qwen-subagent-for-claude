@@ -25,6 +25,7 @@ qwen="$(cd "$here/.." && pwd)"          # the setup under test
 tmp="$here/tmp"
 sb="$tmp/sandbox"                       # the throwaway project repository
 setup="$sb/.local/qwen"                 # the setup, its own clone inside the project repository
+setup_rel="${setup#"$sb/"}"             # ... and the path a message names it by, relative to the project root
 src="$tmp/setup"                        # the repository the setup is cloned from
 remote="$tmp/remote.git"                # the project repository's throwaway origin
 pr_json_file="$tmp/pr-42.json"
@@ -243,7 +244,7 @@ echo 0 > "$calls_file"
 out="$(FAKE_PR="$(pr_json)" FAKE_GH_FAIL_AFTER=1 FAKE_GH_FAIL_AFTER_FILE="$calls_file" \
   bash "$sb/.local/qwen/scripts/pr-task.sh" "$pr" 2>&1)"; code=$?
 printf '%s\n' "$out" | sed 's/^/  | /'
-check_message "$out" "git branch -D pr-$pr,git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,git restore tasks/NEXT.md" ""
+check_message "$out" "git branch -D pr-$pr,git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,$setup_rel/tasks/NEXT.md,git -C $setup_rel restore tasks/NEXT.md" ""
 [ "$code" != 0 ] || { echo "  FAIL: exit 0"; fails=$((fails + 1)); }
 echo "  (the cleanup it printed, run here in the throwaway repositories:)"
 git -C "$sb" switch -q main 2>/dev/null
@@ -265,7 +266,7 @@ out="$(FAKE_PR="$(pr_json)" FAKE_GH_FAIL_AFTER=1 FAKE_GH_FAIL_AFTER_FILE="$calls
 printf '%s\n' "$out" | sed 's/^/  | /'
 # pr-42 was there before the run and is not this run's: the message must not claim it, and must name
 # the three things new-task.sh made.
-check_message "$out" "git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,git restore tasks/NEXT.md" "git branch -D pr-$pr"
+check_message "$out" "git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,$setup_rel/tasks/NEXT.md,git -C $setup_rel restore tasks/NEXT.md" "git branch -D pr-$pr"
 echo "  branches before the run: $before_branches"
 echo "  branches after the run:  $(git -C "$sb" branch --list --format='%(refname:short)' | tr '\n' ' ')"
 
