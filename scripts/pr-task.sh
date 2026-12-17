@@ -11,11 +11,14 @@
 #   decisions (what the maintainer settled, what the PR must not do) go in a file of yours and are
 #   passed with --notes; they are inserted under "## Maintainer's notes". Run it once: a second run
 #   refuses, the task folder and the branch already exist.
-#   Nothing about the pull request is written before the pull request has been accepted: every
-#   refusal of its data (the base branch, the author, the URL, PROJECT.pr, the notes file) happens in
-#   pr-brief.cjs --check, which this script runs first, so a refused pull request leaves no branch,
-#   no task folder and no change to tasks/NEXT.md. Only after the base branch is there does this
-#   script create anything, and a failure from there on says what it left behind and how to remove it.
+#   Nothing is created before the run has been accepted as a whole: the refusals of the pull request's
+#   data (the base branch, the author, the URL, PROJECT.pr, the notes file) run in pr-brief.cjs
+#   --check, then new-task.sh --check refuses a task name whose folder or qwen/<task> branch is taken
+#   and hands back the name this run uses, then a pr-<pr> branch at another commit and an unfetchable
+#   base branch are refused. Every one of them happens before the first thing is created, so a refused
+#   pull request leaves no branch, no task folder and no change to tasks/NEXT.md. The first thing this
+#   script creates is the branch pr-<pr>; a failure from there on measures what is there and says how
+#   to remove it, whether or not this run made pr-<pr> itself.
 #   Exit codes: 2 usage, 3 another run holds the lock, 4 gh is missing, 5 the pull request could not
 #   be read or its data was refused, 6 the repository is not ready (a dirty tree, a pr-<pr> branch
 #   that differs, no base), 1 a failure after the first thing was created.
@@ -66,16 +69,48 @@ remote="$(node -e 'process.stdout.write(require(process.argv[1]).PROJECT.remote)
 cd "$repo" || exit 1
 [ -z "$(git status --porcelain)" ] || { echo "working tree not clean; commit or stash first (new-task.sh needs a clean tree)" >&2; exit 6; }
 
-# The base branch first: a pull request whose base cannot be fetched is refused while nothing has been
-# made yet, so it leaves no pr-<pr> branch behind.
+# And the name of the task, with every refusal that goes with it: new-task.sh refuses a task folder
+# and a qwen/<task> branch that is already there, and it is the one that names the task (today's date
+# plus the slug), so it is asked here and its answer is the name used below. Nothing has been created
+# when this runs, so a refusal here leaves nothing behind.
+task="$(bash "$dir/scripts/new-task.sh" "$slug" --check)"; code=$?
+[ "$code" = 0 ] || exit "$code"
+
+# The pull request's head, read but not kept yet: a fetch writes FETCH_HEAD, which the next fetch
+# overwrites, so head_sha is taken here and nowhere else.
+git fetch -q "$remote" "pull/$pr/head" || { echo "cannot fetch pull/$pr/head from $remote" >&2; exit 5; }
+head_sha="$(git rev-parse FETCH_HEAD)" || { echo "cannot read FETCH_HEAD after fetching pull/$pr/head" >&2; exit 5; }
+
+# A pr-<pr> branch of yours is left alone unless it is exactly the pull request's head: it may hold
+# your work, so refusing it here costs nothing.
+branch="pr-$pr"
+if git rev-parse --verify --quiet "$branch" >/dev/null; then
+  here="$(git rev-parse "$branch")"
+  [ "$here" = "$head_sha" ] || { echo "local branch $branch is at ${here:0:7}, but PR #$pr is at ${head_sha:0:7}. Delete it (git branch -D $branch) if it is only a copy of the pull request, then run this again." >&2; exit 6; }
+  echo "branch $branch already points at PR #$pr"
+fi
+
+# The base branch, before the first thing is made: a pull request whose base cannot be fetched leaves
+# no pr-<pr> branch behind.
 git fetch -q "$remote" "+refs/heads/$base:refs/remotes/$remote/$base" || { echo "cannot fetch the base branch $base from $remote" >&2; exit 6; }
 git rev-parse --verify --quiet "$remote/$base" >/dev/null || { echo "no branch $remote/$base after the fetch" >&2; exit 6; }
 
-# From here on this script changes the repository, and a failure cannot tidy up after itself: it says
-# what this run has made and how to remove it.
-made=""; maybe=""
+# From here on this script changes the repository, and a failure cannot tidy up after itself: it
+# measures what is there and says how to remove it. new-task.sh stops without saying where it stopped,
+# and the --check above proved that its branch and its folder were not here before, so whatever is
+# here now is this run's.
+made=""
 abandon() {   # abandon <exit code> <what went wrong>
   echo "$2" >&2
+  if git rev-parse --verify --quiet "qwen/$task" >/dev/null; then
+    made="$made"'  branch qwen/'"$task"'  —  it is checked out: git switch - && git branch -D qwen/'"$task"$'\n'
+  fi
+  if [ -e "$dir/tasks/$task" ]; then
+    made="$made"'  task folder .local/qwen/tasks/'"$task"'  —  delete the folder'$'\n'
+  fi
+  if [ -n "$(git status --porcelain -- "${dir#"$repo/"}/tasks/NEXT.md")" ]; then
+    made="$made"'  tasks/NEXT.md  —  it points at that task: git restore tasks/NEXT.md, then point it at the task you meant'$'\n'
+  fi
   if [ -n "$made" ]; then
     echo "Left behind by this run:" >&2
     printf '%s' "$made" >&2
@@ -83,45 +118,19 @@ abandon() {   # abandon <exit code> <what went wrong>
   else
     echo "Nothing of this run's is left; the repository is as it was." >&2
   fi
-  if [ -n "$maybe" ]; then
-    echo "A failed new-task.sh names no task (it builds the name itself); these match the slug — check them:" >&2
-    printf '%s' "$maybe" >&2
-  fi
   exit "$1"
 }
-# What a failed new-task.sh may have made before it stopped. It names the task itself (the date plus
-# the slug); this does not rebuild that name, it only reports what matches the slug.
-find_made_task() {
-  local b d
-  while IFS= read -r b; do
-    [ -n "$b" ] && maybe="$maybe"'  branch '"$b"'  —  git switch - && git branch -D '"$b"$'\n'
-  done < <(git branch --list "qwen/*-$slug" --format='%(refname:short)')
-  for d in "$dir/tasks"/*-"$slug"; do
-    [ -d "$d" ] && maybe="$maybe"'  task folder '"${d#"$repo/"}"'  —  delete the folder, and check tasks/NEXT.md'$'\n'
-  done
-}
 
-# The head, into the local branch pr-<pr>. A branch that already exists is left alone unless it is
-# exactly the pull request's head: it may hold work of yours.
-git fetch -q "$remote" "pull/$pr/head" || { echo "cannot fetch pull/$pr/head from $remote" >&2; exit 5; }
-head_sha="$(git rev-parse FETCH_HEAD)" || { echo "cannot read FETCH_HEAD after fetching pull/$pr/head" >&2; exit 5; }
-branch="pr-$pr"
-if git rev-parse --verify --quiet "$branch" >/dev/null; then
-  here="$(git rev-parse "$branch")"
-  [ "$here" = "$head_sha" ] || { echo "local branch $branch is at ${here:0:7}, but PR #$pr is at ${head_sha:0:7}. Delete it (git branch -D $branch) if it is only a copy of the pull request, then run this again." >&2; exit 6; }
-  echo "branch $branch already points at PR #$pr"
-else
-  git branch "$branch" "$head_sha" || { echo "cannot create $branch" >&2; exit 6; }
+# The first thing this run creates, unless pr-<pr> was already there and points at the pull request.
+if ! git rev-parse --verify --quiet "$branch" >/dev/null; then
+  git branch "$branch" "$head_sha" || abandon 6 "cannot create $branch"
   made="$made"'  branch '"$branch"'  —  git branch -D '"$branch"$'\n'
 fi
 
 # new-task.sh makes the task folder, the branch qwen/<task> and points tasks/NEXT.md at it; the brief
 # is written after that, so a failure from here leaves a task that has no brief.
 task="$(bash "$dir/scripts/new-task.sh" "$slug" --code "$branch")"; code=$?
-if [ "$code" != 0 ]; then find_made_task; abandon "$code" "new-task.sh did not create the task"; fi
-made="$made"'  branch qwen/'"$task"'  —  it is checked out: git switch - && git branch -D qwen/'"$task"$'\n'
-made="$made"'  task folder .local/qwen/tasks/'"$task"'  —  delete the folder (it holds the skeleton prompt.md, no brief)'$'\n'
-made="$made"'  tasks/NEXT.md  —  it points at that task: git restore tasks/NEXT.md, then point it at the task you meant'$'\n'
+[ "$code" = 0 ] || abandon "$code" "new-task.sh did not create the task"
 
 if [ -n "$notes" ]; then node "$dir/scripts/pr-brief.cjs" "$task" "$pr" --notes "$notes"; else node "$dir/scripts/pr-brief.cjs" "$task" "$pr"; fi \
   || abandon 1 "the brief was not written"

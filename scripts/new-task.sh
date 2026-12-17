@@ -1,16 +1,30 @@
 #!/usr/bin/env bash
-# Usage: new-task.sh <slug> [--code <base-branch>]
+# Usage: new-task.sh <slug> [--code <base-branch>] [--check]
 #   Creates .local/qwen/tasks/<YYYY-MM-DD>-<slug>/ with task.txt and a prompt.md skeleton, and points
 #   tasks/NEXT.md at it.
 #   --code <base>: code task; also creates and checks out branch qwen/<task> from <base>
 #                  (the working tree must be clean; Qwen never switches branches itself).
+#   --check: runs every refusal this script has that does not need the base branch — the slug, the
+#            lock, and a task name whose folder or qwen/<task> branch is already taken — prints the
+#            task name it would use, and writes nothing. The base branch is not looked at: the caller
+#            may create it after the check. pr-task.sh runs this before it fetches anything, so a
+#            task that would collide is refused before the first branch or folder is made, and the
+#            name it prints is the one the real run uses (the date is computed once, here; no other
+#            script rebuilds it).
 # Prints the task name. Claude then fills in prompt.md and runs run.sh. Run it in Git Bash.
 set -u
-{ [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = "--code" ]; }; } || { echo "usage: new-task.sh <slug> [--code <base-branch>]" >&2; exit 2; }
-slug="$1"
+usage() { echo "usage: new-task.sh <slug> [--code <base-branch>] [--check]" >&2; }
+slug=""; mode="review"; base=""; check=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --code)  [ $# -ge 2 ] && [ -n "${2:-}" ] || { usage; exit 2; }; mode="code"; base="$2"; shift 2 ;;
+    --check) check=1; shift ;;
+    -*) usage; exit 2 ;;
+    *) [ -z "$slug" ] || { echo "one slug only" >&2; exit 2; }; slug="$1"; shift ;;
+  esac
+done
+[ -n "$slug" ] || { usage; exit 2; }
 case "$slug" in *[!a-z0-9-]*|"") echo "slug: lower case letters, digits and - only" >&2; exit 2;; esac
-mode="review"; base=""
-if [ "${2:-}" = "--code" ]; then mode="code"; base="$3"; fi
 
 dir="$(cd "$(dirname "$0")/.." && pwd)"   # .local/qwen
 repo="$(cd "$dir/../.." && pwd)"
@@ -22,11 +36,19 @@ lock="$dir/.lock"
 if [ -d "$lock" ] && ! kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev/null; then rm -rf "$lock"; fi
 [ -d "$lock" ] && { echo "a qwen task is running: $(cat "$lock/task" 2>/dev/null)" >&2; exit 3; }
 [ -e "$tdir" ] && { echo "task exists: $tdir" >&2; exit 2; }
+# The name of the branch this task would be checked out on. A code run needs it free to switch to it;
+# --check asks it whatever the mode, because pr-task.sh asks before it knows the base branch and the
+# name it gets back is the one the real run will take.
+if [ "$mode" = "code" ] || [ "$check" = 1 ]; then
+  git rev-parse --verify --quiet "qwen/$task" >/dev/null && { echo "branch qwen/$task already exists" >&2; exit 2; }
+fi
+
+if [ "$check" = 1 ]; then echo "$task"; exit 0; fi
 
 if [ "$mode" = "code" ]; then
   [ -z "$(git status --porcelain)" ] || { echo "working tree not clean; commit or stash first" >&2; exit 2; }
   git rev-parse --verify --quiet "$base" >/dev/null || { echo "unknown base: $base" >&2; exit 2; }
-  git switch -q -c "qwen/$task" "$base" || { echo "cannot check out qwen/$task from $base (the branch may already exist)" >&2; exit 1; }
+  git switch -q -c "qwen/$task" "$base" || { echo "cannot check out qwen/$task from $base" >&2; exit 1; }
 fi
 
 mkdir -p "$tdir"
