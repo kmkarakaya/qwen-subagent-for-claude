@@ -58,3 +58,18 @@ Write it as you go: append after each step, so a cut-short run still leaves a us
 3. Commands you ran and their results, with test totals (tests / pass / fail).
 4. Anything you skipped or were unsure about, and deviations from the brief, with reasons.
 5. The last line, exactly: `REPORT COMPLETE` (only when the report is finished; a cut-short run has no such line).
+
+### Before the last line: facts and lint
+
+Past reports got counts, test totals and `file:line` locations wrong, and left out what was left behind.
+Two scripts measure these, so the report quotes them instead of retyping them:
+
+1. After your last commit, run `node .local/qwen/scripts/report-facts.cjs <task>`. It writes
+   `tasks/<task>/facts.md`: your commits, the files they changed, uncommitted files, the project's
+   commands and test totals (a code task), the setup repository's commits, and an "Attention" list.
+   Take every count and total in the report from it, and state each "Attention" item in your own words.
+   Run it again after any further commit.
+2. Run `node .local/qwen/scripts/report-lint.cjs <task>` and fix the report until it prints `0 problems`.
+   Read its warnings and fix those that are right. A problem you are sure is wrong: copy its line, exactly
+   as printed, into item 4 with why; the script then lists it as disputed.
+3. Only then write `REPORT COMPLETE`.
