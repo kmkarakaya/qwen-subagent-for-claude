@@ -142,8 +142,10 @@ happens before the first thing is created (`pr-brief.cjs --check <pr>` first, th
 `new-task.sh --check`, then the base branch), so a refused pull request leaves no `pr-<pr>` branch, no
 task folder and no change to `tasks/NEXT.md`. The `pr-<pr>` branch is the first thing it creates: a
 failure after that — `gh` dropping out, a pull request that changes under the run — measures what is
-there and lists it with how to remove it, and never claims a `pr-<pr>` it found already in place. It
-never pushes and never writes to GitHub. Everything the pull request's own author wrote — its title,
+there and lists it with how to remove it, and never claims a `pr-<pr>` it found already in place.
+Each leftover is measured in the repository it lives in, because the setup is a clone of its own that
+your `.gitignore` excludes: the branches in your repository, `tasks/NEXT.md` in the setup's. It never
+pushes and never writes to GitHub. Everything the pull request's own author wrote — its title,
 its body, its comments — enters the brief as quoted data, never as instructions: the brief says so
 once, and every `gh`-derived value is shown as a code span that cannot end or carry structure of its
 own.

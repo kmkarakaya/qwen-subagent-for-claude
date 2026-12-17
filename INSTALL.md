@@ -318,8 +318,9 @@ real repository — it builds a throwaway one under `.local/qwen/tests/tmp/`:
 bash .local/qwen/tests/pr-task-e2e.sh
 ```
 
-**Check:** it ends with `failures: 0`. It exercises every refusal of `pr-task.sh`, what a failure
-after the first thing is created leaves behind, and one accepted pull request.
+**Check:** it ends with `failures: 0`. It exercises every refusal of `pr-task.sh` and of
+`new-task.sh`'s arguments, what a failure after the first thing is created leaves behind in each of
+the two repositories the sandbox holds, and one accepted pull request.
 
 For a code task, `new-task.sh` needs a clean working tree and a base branch
 (`bash .local/qwen/scripts/new-task.sh <slug> --code main`); review tasks need neither. Careful:
