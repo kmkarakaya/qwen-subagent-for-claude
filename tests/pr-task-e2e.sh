@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# End-to-end test of scripts/pr-task.sh: what it refuses, what a refusal leaves behind, what a
+# failure after the first thing is created says, and what an accepted pull request writes.
+#
+#   bash tests/pr-task-e2e.sh
+#
+# It needs bash, git and node, and nothing else: no network, no GitHub account, no real pull request
+# and no real repository. It builds a throwaway repository and a throwaway origin under tests/tmp/
+# from the scripts sitting next to this file, fakes `gh` with tests/fake-gh.cjs (loaded into the
+# scripts' node processes with NODE_OPTIONS --require; tests/bin/gh is only there so that pr-task.sh
+# finds a `gh` on PATH), and removes tests/tmp/ when it is done. It never touches the repository it
+# lives in, or any other.
+#
+# Each case starts from a fresh throwaway repository, so nothing a case leaves behind can affect the
+# next one. Exit status 0 means every case behaved as the case says.
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"   # tests/
+qwen="$(cd "$here/.." && pwd)"          # the setup under test
+tmp="$here/tmp"
+sb="$tmp/sandbox"                       # the throwaway repository
+remote="$tmp/remote.git"                # its throwaway origin
+pr_json_file="$tmp/pr-42.json"
+notes_file="$tmp/notes.md"
+calls_file="$tmp/.gh-calls"
+pr=42
+task_name="$(date '+%Y-%m-%d')-pr$pr"   # what new-task.sh names it: today's date plus the slug
+fails=0
+
+for p in "$sb" "$remote"; do
+  case "$p" in "$tmp"/*) ;; *) echo "refusing to remove $p (it is not inside $tmp)"; exit 1 ;; esac
+done
+clean() {
+  for p in "$sb" "$remote"; do
+    case "$p" in "$tmp"/*) ;; *) echo "refusing to remove $p (it is not inside $tmp)"; exit 1 ;; esac
+    [ -e "$p" ] && rm -rf "$p"
+  done
+}
+clean
+mkdir -p "$tmp" "$sb/.local/qwen"
+printf 'Settle the index name before the review.\n' > "$notes_file"
+chmod +x "$here/bin/gh" 2>/dev/null
+
+# The pull request the fake gh answers with. pr_json [base] [login] [url]
+pr_json() {
+  cat <<EOF
+{"number":42,"title":"Add a pgvector adapter","url":"${3:-https://example.invalid/o/r/pull/42}","state":"OPEN","isDraft":false,
+"author":{"login":"${2:-alice}"},"baseRefName":"${1:-main}","headRefName":"pgvector","headRepositoryOwner":{"login":"alice"},
+"headRepository":{"nameWithOwner":"alice/r"},"isCrossRepository":true,"closingIssuesReferences":[]}
+EOF
+}
+
+new_sandbox() {
+  clean
+  mkdir -p "$sb/.local/qwen/tasks"
+  cp -r "$qwen/scripts" "$sb/.local/qwen/scripts"
+  # The setup's own .gitignore rules for a task folder, so that a case can leave one behind without
+  # dirtying the tree, and a tracked NEXT.md, so that the run's change to it is visible to git.
+  printf 'tasks/*/\ntasks/*.txt\n' > "$sb/.local/qwen/.gitignore"
+  printf '# Next task\n\n(none yet)\n' > "$sb/.local/qwen/tasks/NEXT.md"
+  git -c init.defaultBranch=main -C "$sb" init -q 2>/dev/null
+  git -C "$sb" -c user.email=t@example.invalid -c user.name=test add -A 2>/dev/null
+  git -C "$sb" -c user.email=t@example.invalid -c user.name=test -c commit.gpgsign=false \
+    commit -q -m "the setup under test" 2>/dev/null
+  git init -q --bare "$remote" 2>/dev/null
+  git -C "$sb" remote add origin "$remote"
+  git -C "$sb" push -q origin HEAD:refs/heads/main 2>/dev/null
+  git -C "$sb" push -q origin HEAD:refs/pull/$pr/head 2>/dev/null
+}
+
+# Everything a run could change, in a form two runs can be compared with. FETCH_HEAD is left out on
+# purpose: every fetch writes it, refused ones included, and nothing reads it after the run.
+snap() {
+  { git -C "$sb" status --porcelain
+    echo "-- refs"; git -C "$sb" for-each-ref --format='%(refname) %(objectname)'
+    echo "-- HEAD"; git -C "$sb" rev-parse --abbrev-ref HEAD
+    echo "-- tasks"; ls "$sb/.local/qwen/tasks" 2>/dev/null || echo "(none)"
+    echo "-- NEXT.md"; git -C "$sb" hash-object .local/qwen/tasks/NEXT.md 2>/dev/null || echo "(none)"
+    echo "-- origin refs"; git -C "$remote" for-each-ref --format='%(refname)'
+  } 2>&1
+}
+
+# PREP is evaluated in the fresh sandbox before the run, for the cases whose state has to be set up.
+case_run() {   # case_run <fixture: the PR JSON, or "fail"> <expected exit> <args...>
+  local fixture="$1" expect="$2"; shift 2
+  local before after out code
+  new_sandbox
+  [ -n "${PREP:-}" ] && eval "$PREP"
+  before="$(snap)"
+  out="$(FAKE_PR="$fixture" bash "$sb/.local/qwen/scripts/pr-task.sh" "$@" 2>&1)"; code=$?
+  after="$(snap)"
+  PREP=""
+  printf '%s\n' "$out" | grep -v '^\[fake gh\]' | sed 's/^/  | /'
+  [ "$code" = "$expect" ] || { echo "  FAIL: exit $code, expected $expect"; fails=$((fails + 1)); }
+  if [ "$before" = "$after" ]; then
+    echo "  state: unchanged — no branch, no task folder, no change to NEXT.md, no change on origin"
+  else
+    echo "  FAIL: the run changed something although it was refused:"
+    diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | sed 's/^/    /'
+    fails=$((fails + 1))
+  fi
+  printf '  exit=%d\n' "$code"
+}
+
+# The message of a failure must name exactly what the run made — nothing of what it made is left
+# out, and nothing it did not make is claimed. Comma-separated fragments, each of them the part of a
+# leftover line that only that line has (so that the run's own "branch pr-42 already points at ..."
+# is not mistaken for a claim).
+check_message() {   # check_message <output> <must name> <must not name>
+  local out="$1" s old_ifs="$IFS"
+  IFS=','
+  for s in $2; do
+    printf '%s\n' "$out" | grep -qF -- "$s" || { echo "  FAIL: the message does not name what it left: $s"; fails=$((fails + 1)); }
+  done
+  for s in $3; do
+    printf '%s\n' "$out" | grep -qF -- "$s" && { echo "  FAIL: the message names what this run did not make: $s"; fails=$((fails + 1)); }
+  done
+  IFS="$old_ifs"
+  # The two sentences of the old message contradicted each other; one of them must be there and only
+  # one, and "nothing is left" must not sit next to a list.
+  local has_list=no has_none=no
+  printf '%s\n' "$out" | grep -qF "Left behind by this run:" && has_list=yes
+  printf '%s\n' "$out" | grep -qF "Nothing of this run's is left" && has_none=yes
+  if [ "$has_list" = yes ] && [ "$has_none" = yes ]; then
+    echo "  FAIL: the message says both that nothing is left and that something is"; fails=$((fails + 1))
+  fi
+  if [ "$has_list" = no ] && [ "$has_none" = no ]; then
+    echo "  FAIL: the message says neither what was left nor that nothing was"; fails=$((fails + 1))
+  fi
+}
+
+export NODE_OPTIONS="--require $(
+  hook="$(cd "$here" && pwd)/fake-gh.cjs"
+  command -v cygpath >/dev/null 2>&1 && hook="$(cygpath -m "$hook")"
+  printf '%s' "$hook"
+)"
+export PATH="$here/bin:$PATH"
+
+echo "### the refusals — each must exit with its code and leave both repositories as they were"
+
+echo
+echo "=== the base branch holds characters the brief cannot show safely"
+case_run "$(pr_json 'main`; git push --force; x')" 5 "$pr"
+
+echo
+echo "=== the author login is outside GitHub's own charset"
+case_run "$(pr_json main 'ali ce')" 5 "$pr"
+
+echo
+echo "=== the pull request URL holds whitespace"
+case_run "$(pr_json main alice 'https://example.invalid/o r/42')" 5 "$pr"
+
+echo
+echo "=== gh cannot read the pull request"
+case_run "fail" 5 "$pr"
+
+echo
+echo "=== the base branch is not in the remote"
+case_run "$(pr_json nosuchbranch)" 6 "$pr"
+
+echo
+echo "=== the notes file holds nothing"
+printf '   \n' > "$tmp/blank-notes.md"
+case_run "$(pr_json)" 2 "$pr" --notes "$tmp/blank-notes.md"
+
+echo
+echo "=== the notes file does not exist"
+case_run "$(pr_json)" 2 "$pr" --notes "$tmp/no-such-notes.md"
+
+echo
+echo "=== the task folder is already there"
+PREP='mkdir -p "$sb/.local/qwen/tasks/'"$task_name"'"' case_run "$(pr_json)" 2 "$pr"
+
+echo
+echo "=== the task branch is already there"
+PREP='git -C "$sb" branch "qwen/'"$task_name"'" main' case_run "$(pr_json)" 2 "$pr"
+
+echo
+echo "=== the task branch is already there, and pr-42 was already there too — the case that used to
+    leave pr-42 behind and then say the repository was as it was"
+PREP='git -C "$sb" fetch -q origin "pull/'"$pr"'/head" && git -C "$sb" branch "pr-'$pr'" FETCH_HEAD && git -C "$sb" branch "qwen/'"$task_name"'" main' \
+  case_run "$(pr_json)" 2 "$pr"
+
+echo
+echo "=== pr-42 is a branch of mine, at another commit"
+PREP='git -C "$sb" switch -q --detach && git -C "$sb" -c user.email=t@example.invalid -c user.name=test -c commit.gpgsign=false commit -q --allow-empty -m "my own commit" && git -C "$sb" branch pr-42 HEAD && git -C "$sb" switch -q main' \
+  case_run "$(pr_json)" 6 "$pr"
+
+echo
+echo "=== the working tree is not clean"
+PREP='echo scratch > "$sb/scratch.txt"' case_run "$(pr_json)" 6 "$pr"
+
+echo
+echo "=== another run holds the lock"
+PREP='mkdir -p "$sb/.local/qwen/.lock" && echo $$ > "$sb/.local/qwen/.lock/pid" && echo "another task" > "$sb/.local/qwen/.lock/task"' \
+  case_run "$(pr_json)" 3 "$pr"
+
+echo
+echo "### the failures that cannot be refused — the message must name exactly what was left"
+
+echo
+echo "=== gh drops out while the brief is written, and this run made pr-42"
+new_sandbox
+echo 0 > "$calls_file"
+out="$(FAKE_PR="$(pr_json)" FAKE_GH_FAIL_AFTER=1 FAKE_GH_FAIL_AFTER_FILE="$calls_file" \
+  bash "$sb/.local/qwen/scripts/pr-task.sh" "$pr" 2>&1)"; code=$?
+printf '%s\n' "$out" | sed 's/^/  | /'
+check_message "$out" "git branch -D pr-$pr,git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,git restore tasks/NEXT.md" ""
+[ "$code" != 0 ] || { echo "  FAIL: exit 0"; fails=$((fails + 1)); }
+echo "  (the cleanup it printed, run here in the throwaway repository:)"
+git -C "$sb" switch -q main 2>/dev/null
+git -C "$sb" branch -D "pr-$pr" "qwen/$task_name" 2>&1 | sed 's/^/  | /'
+rm -rf "$sb/.local/qwen/tasks/$task_name"
+git -C "$sb" checkout -q -- .local/qwen/tasks/NEXT.md 2>/dev/null
+echo "  after the cleanup: $(git -C "$sb" status --porcelain | wc -l) changed path(s): $(git -C "$sb" status --porcelain | tr '\n' ' ')"
+echo "  branches: $(git -C "$sb" branch --list | tr '\n' ' ')"
+
+echo
+echo "=== gh drops out while the brief is written, but pr-42 was already there and is not this run's"
+new_sandbox
+git -C "$sb" fetch -q origin "pull/$pr/head" && git -C "$sb" branch "pr-$pr" FETCH_HEAD
+before_branches="$(git -C "$sb" branch --list --format='%(refname:short)' | tr '\n' ' ')"
+echo 0 > "$calls_file"
+out="$(FAKE_PR="$(pr_json)" FAKE_GH_FAIL_AFTER=1 FAKE_GH_FAIL_AFTER_FILE="$calls_file" \
+  bash "$sb/.local/qwen/scripts/pr-task.sh" "$pr" 2>&1)"; code=$?
+printf '%s\n' "$out" | sed 's/^/  | /'
+# pr-42 was there before the run and is not this run's: the message must not claim it, and must name
+# the three things new-task.sh made.
+check_message "$out" "git branch -D qwen/$task_name,task folder .local/qwen/tasks/$task_name,git restore tasks/NEXT.md" "git branch -D pr-$pr"
+echo "  branches before the run: $before_branches"
+echo "  branches after the run:  $(git -C "$sb" branch --list --format='%(refname:short)' | tr '\n' ' ')"
+
+echo
+echo "### an accepted pull request — the task it makes"
+new_sandbox
+out="$(FAKE_PR="$(pr_json)" bash "$sb/.local/qwen/scripts/pr-task.sh" "$pr" --notes "$notes_file" 2>&1)"; code=$?
+printf '%s\n' "$out" | grep -v '^\[fake gh\]' | sed 's/^/  | /'
+[ "$code" = 0 ] || { echo "  FAIL: exit $code"; fails=$((fails + 1)); }
+head_branch="$(git -C "$sb" rev-parse --abbrev-ref HEAD)"
+[ "$head_branch" = "qwen/$task_name" ] || { echo "  FAIL: on $head_branch, expected qwen/$task_name"; fails=$((fails + 1)); }
+brief="$sb/.local/qwen/tasks/$task_name/prompt.md"
+[ -f "$brief" ] || { echo "  FAIL: no brief at $brief"; fails=$((fails + 1)); }
+grep -q "TODO" "$brief" 2>/dev/null && { echo "  FAIL: the brief still has a TODO"; fails=$((fails + 1)); }
+grep -q "$task_name" "$sb/.local/qwen/tasks/NEXT.md" || { echo "  FAIL: NEXT.md does not point at the task"; fails=$((fails + 1)); }
+echo "  branch: $head_branch; brief: $(wc -l < "$brief" 2>/dev/null) lines, $(grep -c '^- \*\*C' "$brief" 2>/dev/null) checklist items"
+printf '  | %s\n' "$(head -1 "$brief" 2>/dev/null)"
+printf '  | %s\n' "$(grep -m1 '^The CHANGELOG entry' "$brief" 2>/dev/null)"
+printf '  | %s\n' "$(grep -m1 '^## Maintainer' "$brief" 2>/dev/null)"
+printf '  | %s\n' "$(grep -A2 -m1 '^## Maintainer' "$brief" 2>/dev/null | tail -1)"
+
+clean
+if [ "${KEEP_TMP:-0}" = 1 ]; then echo "tests/tmp/ kept (KEEP_TMP=1)"; else echo "tests/tmp/ removed"; fi
+printf '\nfailures: %d\n' "$fails"
+[ "$fails" = 0 ]

@@ -13,6 +13,10 @@ tasks/*.txt
 # Your own copy of ~/.qwen/settings.json. Commit docs/qwen-settings.example.json instead.
 docs/qwen-settings.backup.json
 
+# What tests/pr-task-e2e.sh builds while it runs: a throwaway repository and a throwaway origin, so
+# that its cases can create branches and task folders without touching yours.
+tests/tmp/
+
 # index.sh writes this while it rebuilds INDEX.md.
 INDEX.md.tmp
 
