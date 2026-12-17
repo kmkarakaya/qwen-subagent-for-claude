@@ -29,7 +29,7 @@
 // The Opus turns that belong to no single task (building the setup, other talk; tasks/opus-other.txt from
 // opus-cost.cjs) are not part of the gain: they are not any one task's cost.
 const fs = require("fs"), path = require("path");
-const { kv, REPORT_VERDICTS, OLD_VERDICTS } = require("./lib.cjs");
+const { kv, taskFolders, REPORT_VERDICTS, OLD_VERDICTS } = require("./lib.cjs");
 const score = require("./score.cjs");
 
 const DASH = "–";                       // a value that was not measured
@@ -65,7 +65,7 @@ function scored(dir) {
 
 // Every task, with its tokens and its quality. A task counts in the totals only when both sides are measured.
 function measure(tasksDir) {
-  return fs.readdirSync(tasksDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort().reverse().map((task) => {
+  return taskFolders(tasksDir).map((task) => {
     const p = path.join(tasksDir, task), qwen = qwenTokens(p), cloud = add(claudeTokens(path.join(p, "check-cost.txt")), claudeTokens(path.join(p, "opus-cost.txt")));
     return { task, qwen, cloud, counted: Boolean(qwen && cloud), ...scored(p) };
   });
@@ -141,7 +141,7 @@ function section(tasksDir) {
     "no `checks.txt` leaves a task out of that figure, and it is never counted as a zero.", "");
   const HEADS = ["#", "Task", "Code review score", "Defects found in code review", "Cached read", "New read", "Written"];
   L.push("### Per task", "", `| ${HEADS.join(" | ")} |`, `|---:|---|---:|---|---:|---:|---:|`);
-  rows.forEach((r, i) => L.push(`| ${rows.length - i} | ${r.task} | ${r.total == null ? DASH : r.total} | ${r.decision || DASH} | ${KEYS.map((key) => cell(r, key)).join(" | ")} |`));
+  rows.forEach((r, i) => L.push(`| ${i + 1} | ${r.task} | ${r.total == null ? DASH : r.total} | ${r.decision || DASH} | ${KEYS.map((key) => cell(r, key)).join(" | ")} |`));
   L.push("", "Each cell is *without → with*, the cloud side without Qwen and the cloud side with it, and the",
     `share of the first that moved to the local model. ${DASH} = not measured: the task's files do not carry`,
     "that side. Such a task is in this table and out of the totals above.", "");
