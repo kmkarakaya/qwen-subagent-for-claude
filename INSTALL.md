@@ -126,6 +126,25 @@ npm, node:test) with this project's, keeping the shape of the block. What each f
 - `areas` — how `effort.cjs` sorts changed files (src/test/docs). Adjust the prefixes to the
   project's layout.
 - `watch.locale` — how `watch.mjs` prints times: a locale string, or `null` for the machine default.
+- `pr` — what `scripts/pr-task.sh` writes into the brief of a task that finishes an outside
+  contributor's pull request (README, "Finishing a contributor's pull request"). Fill it from the
+  discovery above and ask where it is not settled:
+  - `agentBrief` — the conventions file you found in discovery (`CLAUDE.md`, `AGENTS.md`, ...);
+  - `briefSections` — the sections of that brief the review reads (its design principles, its
+    conventions, its table of documents);
+  - `principles` — the design principles that brief names; the review writes one line about each,
+    with `file:line` evidence;
+  - `verify` — the commands a merge must pass, in order, as full command lines: the three of
+    `commands` above, plus a build or a lint if the project has one;
+  - `credit` — the line a contributor's CHANGELOG entry must end with, with `{author}`, `{number}`
+    and `{url}`. Ask the human what their project writes there; delete the field for a project that
+    credits no one, and the brief then has no CHANGELOG step.
+
+  Check it fills in before the first pull-request task:
+
+  ```bash
+  node .local/qwen/scripts/pr-brief.cjs --check
+  ```
 
 Also update the comment above the block: it should say what the values describe now, not RAGStation.
 

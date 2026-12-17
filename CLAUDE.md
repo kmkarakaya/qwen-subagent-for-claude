@@ -38,6 +38,8 @@ project does track.
 | `docs/qwen-settings.example.json` | — | What `~/.qwen/settings.json` looks like, with the endpoint and the key name as placeholders. Copy it and fill it in; never commit your real one. |
 | `scripts/lib.cjs` | scripts | Shared: the `PROJECT` block (every project-specific value), paths (from the script's location), `git` with `core.quotepath=false`, the forbidden-file rule. |
 | `scripts/new-task.sh <slug> [--code <base>]` | Claude | Creates `tasks/<YYYY-MM-DD>-<slug>/` with `task.txt` (mode, base, branch) and a `prompt.md` skeleton, and points `tasks/NEXT.md` at it. `--code` also creates and checks out `qwen/<task>` from `<base>`. |
+| `scripts/pr-task.sh <pr> [--notes <file>] [--slug <slug>]` | Claude | A ready-to-run task for finishing an outside contributor's pull request: reads it with `gh pr view` / `gh pr list`, fetches its head into `pr-<pr>`, creates the code task with `new-task.sh --code`, and writes the whole brief with `pr-brief.cjs`. Your own decisions go in a file and are passed with `--notes`. Refuses without `gh`, with an unreadable pull request or while another run holds the lock. |
+| `scripts/pr-brief.cjs <task> <pr> [--notes <file>]` | pr-task.sh | The brief template behind `pr-task.sh`: the facts of the pull request, the steps (sync, review, fix, verify, credit, review text) and the traps. Every project-specific value it uses is in `PROJECT.pr` (`--check` tests that block alone). |
 | `scripts/run.sh <task>` | Claude | Launches Qwen headless (yolo) with a lock and no turn or time limit. Details below. |
 | `scripts/stall-watch.sh <task>` | Claude | Started with `run_in_background` right after run.sh. Follows exactly this run's Qwen transcript (session id from `.lock/session`) once a minute and ends only with `STALLED` (no growth for 10 min while the run lives, exit 1), `run over` (exit 0) or `NO RUN` (run.sh holds no lock for the task, exit 2). Never stops Qwen. |
 | `scripts/effort.cjs <task>` | run.sh | Net coding effort from git between `git-before` and `git-after`: commits (no merges), files, lines added, deleted and modified, by area. Writes `effort.txt`. |
@@ -99,6 +101,15 @@ server, another provider — works here; the scripts do not care.
    - 2-3 traps.
 
    Ask open questions and keep my expected answer out of it. Do not repeat RULES.md.
+   - **A pull request from a contributor.** Do not write that brief from scratch: run
+     `bash .local/qwen/scripts/pr-task.sh <pr> [--notes <file>] [--slug <slug>]`. It reads the pull
+     request with `gh`, fetches its head into `pr-<pr>`, creates the code task from it and writes the
+     whole brief: up to date with the base branch (again before the end), the review against the agent
+     brief with one line per design principle and `file:line` evidence, the fixes with tests, the
+     project's verification commands, the CHANGELOG credit for the contributor, and a review text in
+     `pr-comment.md` that is not posted. The project's values are in `PROJECT.pr` in `lib.cjs`. My own
+     decisions go in a file of mine and are passed with `--notes`; then I read what it wrote and add
+     the traps I know. I check the diff myself as in step 4, and I push and comment.
 3. **Launch.** Run `bash .local/qwen/scripts/run.sh <task>` with `run_in_background`. There are no limits to pick (the user's decision, 2026-12-11): a turn or time limit chosen per task is a guess, and the 300-turn guess cut the productive tailwind4-browser run at C1 and showed up as Qwen's 68.75. run.sh refuses extra arguments. I am notified when it exits. Tell the user about `watch.mjs`.
    - **Watch instead of a limit (the user's rule, 2026-12-11).** Right after run.sh, start `bash .local/qwen/scripts/stall-watch.sh <task>` with `run_in_background` as well. Both cost no tokens while Qwen works; I am woken only by a notification:
      - run.sh exits (Qwen finished, or an error stopped it): first stop the watcher with TaskStop (its task id from the launch), then go on with step 4. A normal run thus wakes me once.
