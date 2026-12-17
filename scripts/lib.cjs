@@ -137,6 +137,21 @@ function kv(file) {
 }
 const writeKv = (file, obj) => fs.writeFileSync(file, Object.entries(obj).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
 
+// Task folders in the order they first ran, oldest first: the earliest `started=` of the task's status.txt
+// and of its previous-runs/*/status.txt; a task that has not run yet (or is running now) goes after every
+// task of its folder's date that has run. Ties keep the folder-name order.
+function taskFolders(tasksDir) {
+  const first = (t) => {
+    const p = path.join(tasksDir, t), prev = path.join(p, "previous-runs");
+    const starts = [kv(path.join(p, "status.txt")).started,
+      ...(fs.existsSync(prev) ? fs.readdirSync(prev).map((r) => kv(path.join(prev, r, "status.txt")).started) : [])]
+      .filter((s) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(s || "")).sort();
+    return starts[0] || `${t.slice(0, 10)} 99`;
+  };
+  return fs.readdirSync(tasksDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
+    .map((t) => [first(t), t]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, t]) => t);
+}
+
 // HEAD recorded by run.sh before / after the run (git-before.txt, git-after.txt: "branch=... head=<sha>").
 function runHeads(taskDir) {
   const h = (f) => { try { return (fs.readFileSync(path.join(taskDir, f), "utf8").match(/head=(\w+)/) || [])[1]; } catch { return undefined; } };
@@ -157,4 +172,4 @@ const taskDir = (task) => {
   return path.join(TASKS, task);
 };
 
-module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, REPORT_VERDICTS, OLD_VERDICTS, git, kv, writeKv, runHeads, forbidden, taskDir };
+module.exports = { PROJECT, summaries, QWEN, REPO, TASKS, DOCS, REPORT_VERDICTS, OLD_VERDICTS, git, kv, writeKv, taskFolders, runHeads, forbidden, taskDir };
