@@ -62,6 +62,29 @@ const PROJECT = {
   // 6. How watch.mjs prints its times: a locale for toLocaleTimeString (24 h format), or
   //    null for the machine's default. Example (ours; replace): "tr-TR".
   watch: { locale: "tr-TR" },
+
+  // 7. What scripts/pr-task.sh writes into the brief of a task that finishes an outside contributor's
+  //    pull request (README, "Finishing a contributor's pull request"). Only the values that are about
+  //    YOUR project go here; the rest of that brief (what a review is, what "up to date with the base
+  //    branch" means, the reminder on every checklist item) is the same for every project.
+  //    Example (RAGStation; replace): the five fields below.
+  pr: {
+    // The project's agent brief: the file the standing rules point Qwen at for the conventions.
+    agentBrief: "CLAUDE.md",
+    // The sections of that brief the review step looks at, in the order the review reads them.
+    briefSections: ["design principles", "conventions", "the docs table"],
+    // The design principles, one line each in the review step, each needing file:line evidence.
+    principles: ["Product", "API first", "LangChain first", "No provider lock-in", "Settings", "One command to run", "Security"],
+    // The commands the verification step runs, in order, as full command lines (any command line:
+    // npm, make, pytest, cargo). PROJECT.commands above are the three the checks run; list those here
+    // as well, plus whatever else a merge needs (a build, a lint), because the brief names them.
+    verify: ["npm run typecheck", "npm run typecheck:test", "npm test", "npm run build"],
+    // The line the contributor's CHANGELOG entry must end with. Placeholders: {author} the
+    // contributor's GitHub login, {number} the pull request number, {url} the pull request's URL.
+    // Delete the field for a project that credits no one: the brief then has no CHANGELOG step and
+    // no credit line.
+    credit: "Contributed by [@{author}](https://github.com/{author}) in [#{number}]({url}).",
+  },
 };
 
 // Test-summary parsers for checks.cjs: the test command's output text -> the totals checks.txt
