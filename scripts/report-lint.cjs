@@ -12,7 +12,10 @@
 // - a line that names the project's test command (PROJECT.commands.test) gives a pass, fail or total count
 //   that is not among the measured test totals;
 // - an "attention" item of facts.txt that the report does not name (by its commit hash, its file or its
-//   command).
+//   command);
+// - a counting git command quoted with its output (`git log ... | wc -l` then a number, or
+//   `git rev-list --count ...` then a number) that prints another number when run again now (a count
+//   copied before the last commit, 2026-12-18).
 // Warnings (printed, never refused):
 // - "<n> commits" where n is neither the project's nor the setup's measured commit count;
 // - a `path:line` whose lines, give or take 3, contain none of the identifier-like code spans of its table
@@ -135,6 +138,26 @@ function lint(task) {
     lines.forEach((line, i) => {
       for (const m of line.matchAll(/\b(\d+)\s+(?:new\s+|own\s+)?commits?\b/gi))
         if (counts.size && !counts.has(m[1])) warnings.push(`report line ${i + 1}: "${m[0]}" — measured: ${facts.commits} commits in the project${facts.setup_commits !== undefined ? `, ${facts.setup_commits} in the setup` : ""}`);
+    });
+  }
+
+  // 5. A counting git command quoted with its output (`git log ... | wc -l  13`, `git rev-list --count A..B → 13`)
+  //    is run again in the project; a different number now is a stale or wrong count. Only `git log` and
+  //    `git rev-list` with plain arguments are run (read-only, no shell).
+  if (!problems.some((p) => p.startsWith("facts.txt"))) {
+    lines.forEach((line, i) => {
+      for (const m of line.matchAll(/\bgit\s+(log|rev-list)\b([^`|\n]*?)\s*(\\?\|\s*wc\s+-l\b)?(?=`|\s{2,}|\s*\\?\||\s*$|\s+(?:→|->|=|prints|gives|returns|says)\b)/g)) {
+        const args = m[2].trim().split(/\s+/).filter(Boolean);
+        const counting = m[3] ? "lines" : m[1] === "rev-list" && args.includes("--count") ? "count" : null;
+        if (!counting || args.some((a) => /[;&$<>()'"*!\\]/.test(a))) continue;
+        const after = line.slice(m.index + m[0].length).replace(/`/g, " ");
+        const shown = after.match(/^[\s|:=→>\-*]*(?:prints|gives|returns|says)?[\s:*]*(\d+)\b/);
+        if (!shown) continue;
+        let out;
+        try { out = gitIn(REPO, m[1], ...args); } catch { warnings.push(`report line ${i + 1}: \`git ${m[1]} ${args.join(" ")}\` could not be run again`); continue; }
+        const now = counting === "lines" ? out.split("\n").filter((l) => l.trim()).length : parseInt(out.trim(), 10);
+        if (String(now) !== shown[1]) problems.push(`report line ${i + 1}: \`git ${m[1]} ${args.join(" ")}${m[3] ? " | wc -l" : ""}\` shows ${shown[1]}, it prints ${now} now`);
+      }
     });
   }
 
