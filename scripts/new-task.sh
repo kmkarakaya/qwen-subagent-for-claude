@@ -60,9 +60,14 @@ mkdir -p "$tdir"
 if [ "$mode" = "code" ]; then
   printf 'mode=code\nbase=%s\nbranch=qwen/%s\n' "$base" "$task" > "$tdir/task.txt"
   branch_line="Code task. Branch \`qwen/$task\` (from \`$base\`) is checked out; commit each step there (RULES.md, Work)."
+  # A code change has docs to update. The item is written into every code brief so that it does not depend on
+  # Claude remembering it; it stays the last item and is renumbered when items are added before it.
+  docs_item="
+- **C2.** Docs: update every document the project's agent brief names for the kind of change this task makes (its docs table or rule, and the changelog's unreleased section when users notice the change), or write per document why none is needed. Check: the report lists each document with what changed in it or why not. Then add the C2 row to \`.local/qwen/tasks/$task/report.md\`."
 else
   printf 'mode=review\nbase=\nbranch=%s\n' "$(git branch --show-current)" > "$tdir/task.txt"
   branch_line="Read-only task. Change no tracked file."
+  docs_item=""
 fi
 cat > "$tdir/prompt.md" <<EOF
 # <Title: the goal in a few words, shown in INDEX.md>
@@ -75,7 +80,7 @@ TODO
 
 ## Steps / checklist
 
-- **C1.** TODO. Check: TODO. Then add the C1 row to \`.local/qwen/tasks/$task/report.md\`.
+- **C1.** TODO. Check: TODO. Then add the C1 row to \`.local/qwen/tasks/$task/report.md\`.$docs_item
 
 ## Traps
 
