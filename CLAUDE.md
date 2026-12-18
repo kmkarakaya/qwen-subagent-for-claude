@@ -103,6 +103,7 @@ server, another provider — works here; the scripts do not care.
    - checklist items as `- **C1.** ...`, each with a check. These are the plan items the score uses.
    - every item ends with a reminder that names its own ID: C1 with "Then add the C1 row to `.local/qwen/tasks/<task>/report.md`.", C2 with "Then add the C2 row to ...", and so on (the skeleton's C1 has it). RULES.md says "append after each step", but after 100+ tool calls Qwen forgets it and writes the report at the end (both tailwind4 runs). It re-reads an item when it moves to it ("Now the upgrade itself (C3)"), so the reminder sits there.
    - 2-3 traps.
+   - a code task's skeleton already has a last item for the docs (every document the project's agent brief names for the change, or why none is needed); keep it last and renumber it when you add items before it.
 
    Ask open questions and keep my expected answer out of it. Do not repeat RULES.md.
    - **A pull request from a contributor.** Do not write that brief from scratch: run
@@ -157,6 +158,7 @@ server, another provider — works here; the scripts do not care.
 
 - **2026-12-18, report facts and lint; effort v3:** an analysis of the 80 report mistakes found in 48 checked tasks (wrong facts, "every/all" claims, wrong counts and locations, false absences, unearned DONE) led to two scripts Qwen runs before `REPORT COMPLETE`: `report-facts.cjs` measures the commits, files, leftovers and test totals, and `report-lint.cjs` refuses a report that misses a checklist row, cites a missing file or line, misstates the test totals or leaves out an "Attention" fact. effort.cjs v3: setup commits are counted by their author time and once per patch id (a rebase had credited one task with another task's 20 commits), the setup repository is recognised on Windows whatever the drive letter's case, and a non-merge commit without Qwen's trailer is not Qwen's (a squash merge pulled into the checkout had been). The shared helpers (`QWEN_TRAILER`, `samePath`, `patchId`) moved into `lib.cjs`.
 - **2026-12-18, stale counts:** report-lint re-runs a quoted counting git command (`git log … | wc -l`, `git rev-list --count`) and refuses the report when the number it shows is not what the command prints now; one report had copied a count of 13 commits taken before its last commit (14).
+- **2026-12-18, docs item:** `new-task.sh --code` writes a docs item into every code brief, so updating the docs no longer depends on Claude remembering to ask for it.
 
 ## Watching Qwen live
 
