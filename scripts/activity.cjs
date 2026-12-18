@@ -49,9 +49,12 @@ function transcript(file) {
   return { calls, usage };
 }
 
+// The run's session id. The first runs (2026-12-10) wrote "sessions=<id>"; one id there is the run's session.
+const sessionOf = (s) => s.session || (s.sessions && !/[,\s]/.test(s.sessions.trim()) ? s.sessions.trim() : "");
+
 function measure(dir, task) {
   const s = kv(path.join(dir, "status.txt"));
-  const sid = s.session;
+  const sid = sessionOf(s);
   if (!sid) throw new Error("status.txt has no session=");
   const tfile = path.join(dir, `session-${sid}.jsonl`);
   const t = fs.existsSync(tfile) ? transcript(tfile) : null;
@@ -115,7 +118,7 @@ function write(dir) { const a = measure(dir); writeKv(path.join(dir, "activity.t
 // For index.sh: measure when activity.txt is missing or older than VERSION and the task has run.
 function refresh(dir) {
   const old = kv(path.join(dir, "activity.txt"));
-  if (Number(old.version) === VERSION || !kv(path.join(dir, "status.txt")).session) return;
+  if (Number(old.version) === VERSION || !sessionOf(kv(path.join(dir, "status.txt")))) return;
   try { write(dir); fs.rmSync(path.join(dir, "activity.err"), { force: true }); }
   catch (err) { fs.writeFileSync(path.join(dir, "activity.err"), `activity.cjs v${VERSION}: ${err.message}\n`); }
 }
