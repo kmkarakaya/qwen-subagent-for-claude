@@ -13,6 +13,7 @@
 //   that is not among the measured test totals;
 // - an "attention" item of facts.txt that the report does not name (by its commit hash, its file or its
 //   command);
+// - text after a "REPORT COMPLETE" line (it must be the report's last line; run.sh reads the last line);
 // - a counting git command quoted with its output (`git log ... | wc -l` then a number, or
 //   `git rev-list --count ...` then a number) that prints another number when run again now (a count
 //   copied before the last commit, 2026-12-18).
@@ -44,6 +45,14 @@ function lint(task) {
     if (facts.head && facts.head !== head) problems.push(`facts.txt was measured at ${facts.head}, HEAD is now ${head}: run report-facts.cjs again`);
   }
   const lines = report.split("\n");
+
+  // 0. Nothing after REPORT COMPLETE: run.sh reads the last non-empty line, so a section written after the marker
+  //    turns a finished report into "partial" (two tasks on 2026-12-18 appended their checklist after it).
+  const done = lines.findIndex((l) => l.trim() === "REPORT COMPLETE");
+  if (done >= 0) {
+    const after = lines.slice(done + 1).findIndex((l) => l.trim());
+    if (after >= 0) problems.push(`report line ${done + 1}: text follows "REPORT COMPLETE" (line ${done + 2 + after}); it must be the last line — move it to the end`);
+  }
 
   // 1. A row for every checklist item, with a status and evidence.
   const ids = [...new Set([...prompt.matchAll(/^\s*-\s*\*\*(C\d+)\.\*\*/gm)].map((m) => m[1]))];

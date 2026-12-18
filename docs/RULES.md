@@ -72,4 +72,5 @@ Two scripts measure these, so the report quotes them instead of retyping them:
 2. Run `node .local/qwen/scripts/report-lint.cjs <task>` and fix the report until it prints `0 problems`.
    Read its warnings and fix those that are right. A problem you are sure is wrong: copy its line, exactly
    as printed, into item 4 with why; the script then lists it as disputed.
-3. Only then write `REPORT COMPLETE`.
+3. Only then write `REPORT COMPLETE`, as the report's very last line, and write nothing after it. To add to a
+   finished report, remove that line first, add, run both scripts again, and end with it again.
