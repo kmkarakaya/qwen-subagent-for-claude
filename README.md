@@ -301,6 +301,10 @@ The lessons, in order:
 3. Do not tell the checker the answer you expect.
 4. Do not put a limit on something you do not understand; watch it instead.
 5. Put an instruction where it gets read again.
+6. Let someone other than the writer check. A writer reads what it meant to write, not what is there;
+   a separate checker compares each claim with the code and sees the gap. On RAGStation a checker,
+   verifying a read-only design report, found a released bug that no test and no earlier review had
+   caught: one MCP tool answered the server's absolute file path.
 
 ## Cost
 
