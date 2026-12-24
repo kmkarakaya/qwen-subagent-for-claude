@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>qwen subagent for claude — 130 real tasks</title>
+
+  <!--
+    Visual style ("Signal": warm charcoal + gold, the type scale and the
+    slide/step CSS skeleton) is derived from the MIT-licensed frontend-slides
+    template pack, Copyright (c) 2025 Zara Zhang.
+    https://github.com/zarazhangrui/frontend-slides
+    All content, data, charts and the presentation engine in these files are
+    original and licensed Apache-2.0, like the qwen-subagent-for-claude repo.
+  -->
+
+  <!-- Fonts: Google Fonts (never system fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+
+  <!-- Fixed 16:9 stage: authored at 1920×1080, scaled as a whole -->
+  <div class="deck-viewport">
+    <main class="deck-stage" id="deckStage">
+
+      <!-- ============ 0. COVER — THE QUESTION ============ -->
+      <section class="slide dark chromeless title-slide active" data-title="Cover">
+        <div class="cover cover-question">
+          <div class="cover-kicker reveal">qwen subagent for claude · a field report</div>
+          <div class="rule-short reveal"></div>
+          <h1 class="reveal">Can a <em>free local model</em><br />do your real coding work?</h1>
+          <p class="cover-lead reveal">
+            The hybrid answer: a high-capacity cloud model plans the task and audits the result,
+            <b>Qwen4 35B A3B</b> running on your own machine writes the code, and scripts — not the
+            models — measure what actually happened.
+          </p>
+
+          <div class="cover-hybrid reveal" data-step>
+            <div class="hybrid">
+              <div class="hybrid-label">Cloud · plans &amp; audits</div>
+              <p>Claude Opus or ChatGPT breaks the task down, reads the diff and decides whether it
+              ships. Its scarce, expensive budget goes to judgement.</p>
+            </div>
+            <div class="hybrid">
+              <div class="hybrid-label">Local · writes the code</div>
+              <p>Qwen4 35B A3B on your own hardware, on its own branch, with its own brief. Free,
+              private, and it never runs out of quota.</p>
+            </div>
+            <div class="hybrid">
+              <div class="hybrid-label">Scripts · measure it</div>
+              <p>Tests, diffs, token counts and a score computed by code. A report that contradicts
+              the measurements is refused.</p>
+            </div>
+          </div>
+
+          <div class="cover-cta reveal" data-step>
+            <div class="repo-line">
+              <span class="repo-tag">GitHub</span>
+              <code>github.com/kmkarakaya/qwen-subagent-for-claude</code>
+            </div>
+            <p class="cover-proof">We built this repo, developed it, tested it and used it on our own
+            product: <b>130 real tasks</b> over fifteen days. This deck is that measurement.</p>
+          </div>
+
+          <div class="cover-hint reveal">
+            Advance with <kbd>→</kbd> or <kbd>Space</kbd> · Back <kbd>←</kbd>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 1. THE SHORT ANSWER ============ -->
+      <section class="slide dark chromeless" data-title="The answer">
+        <div class="cover">
+          <div class="cover-kicker reveal">The short answer · measured on RAGStation</div>
+          <div class="rule-short reveal"></div>
+          <h1 class="reveal">Yes. Qwen4 35B A3B<br />does <em>real</em> code</h1>
+          <p class="cover-lead reveal">
+            We built the whole workflow around a free local model, ran it on our own product for
+            weeks, and published the library — so your paid Claude or ChatGPT plan is spent on
+            thinking, not on typing.
+          </p>
+          <div class="cover-stats reveal" data-step>
+            <div class="stat">
+              <div class="stat-value"><span data-count="130">0</span></div>
+              <div class="stat-label">real tasks run</div>
+            </div>
+            <div class="stat">
+              <div class="stat-value"><span data-count="92.87" data-decimals="2">0</span></div>
+              <div class="stat-label">average code review score</div>
+            </div>
+            <div class="stat">
+              <div class="stat-value"><span data-count="81" data-suffix="%">0</span></div>
+              <div class="stat-label">of written tokens moved local</div>
+            </div>
+            <div class="stat">
+              <div class="stat-value"><span data-count="134574">0</span></div>
+              <div class="stat-label">tests passed</div>
+            </div>
+          </div>
+          <div class="cover-hint reveal">
+            Advance with <kbd>→</kbd> or <kbd>Space</kbd> · Back <kbd>←</kbd>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 2. AGENDA ============ -->
+      <section class="slide dark chromeless" data-title="Agenda">
+        <div class="agenda-wrap">
+          <div class="kicker reveal">The plan of this talk</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Seven <em>parts</em>, in the order that makes the numbers make sense</h2>
+          <p class="lead tight reveal">
+            First the promise and the machinery, then the measurement, then where it breaks.
+            Nothing is asked of you until the last part.
+          </p>
+
+          <div class="agenda">
+            <div class="agenda-item" data-step>
+              <div class="ag-num">01</div>
+              <div class="ag-body">
+                <h3>Why we ran this</h3>
+                <p>The two questions: can a local model do serious coding work, and can anyone else
+                run the setup?</p>
+              </div>
+            </div>
+            <div class="agenda-item" data-step>
+              <div class="ag-num">02</div>
+              <div class="ag-body">
+                <h3>The library</h3>
+                <p>What <code>qwen subagent for claude</code> is, and the one prompt that installs it
+                into your repository.</p>
+              </div>
+            </div>
+            <div class="agenda-item" data-step>
+              <div class="ag-num">03</div>
+              <div class="ag-body">
+                <h3>The machinery</h3>
+                <p>18 scripts, five roles, one task's journey — and the script that refuses a dishonest
+                report.</p>
+              </div>
+            </div>
+            <div class="agenda-item" data-step>
+              <div class="ag-num">04</div>
+              <div class="ag-body">
+                <h3>The measurement</h3>
+                <p>130 tasks on a real product: cost, token gain, code quality and report honesty, each
+                measured separately.</p>
+              </div>
+            </div>
+            <div class="agenda-item" data-step>
+              <div class="ag-num">05</div>
+              <div class="ag-body">
+                <h3>The data, in depth</h3>
+                <p>The full spread, task by task: score distribution, effort, fifteen days of runs.</p>
+              </div>
+            </div>
+            <div class="agenda-item" data-step>
+              <div class="ag-num">06</div>
+              <div class="ag-body">
+                <h3>Where it breaks</h3>
+                <p>What it cannot do, stated plainly, and the six lessons that became code.</p>
+              </div>
+            </div>
+            <div class="agenda-item" data-step>
+              <div class="ag-num">07</div>
+              <div class="ag-body">
+                <h3>Come and use it</h3>
+                <p>The repo, the scripts and the full report are public. Clone it, paste one prompt.</p>
+              </div>
+            </div>
+          </div>
+
+          <p class="note reveal">
+            <strong>One source</strong>
+            Every figure in this deck is computed from the repo's own <code>INDEX.md</code> and its
+            scripts — 130 tasks, fifteen days, one machine.
+          </p>
+        </div>
+      </section>
+
+      <!-- ============ 3. PURPOSE ============ -->
+      <section class="slide" data-title="Purpose">
+        <div class="chrome">
+          <span class="chrome-label">01 · Purpose</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Why we ran this</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Two <em>questions</em>, one measurement</h2>
+          <p class="lead reveal">
+            We ran the study, wrote the report and published the repo to answer two
+            practical questions — nothing else.
+          </p>
+
+          <div class="cols-2 reveal">
+            <div class="col" data-step>
+              <div class="col-num">01</div>
+              <h3>Can it actually do the work?</h3>
+              <p>Does <b>Qwen4 35B A3B</b> really run locally and take on serious coding
+              tasks in a real codebase — and <em>how well</em>? Token cost, code quality and
+              report accuracy had to be measured separately; one "good/bad" verdict is useless.</p>
+            </div>
+            <div class="col" data-step>
+              <div class="col-num">02</div>
+              <h3>Can anyone else use it?</h3>
+              <p>Ship a <b>ready-made library</b>, share it publicly, and let anyone run it
+              alongside Claude, ChatGPT or any other high-performing provider — so the
+              <em>limited usage</em> of those paid plans goes where it actually matters.</p>
+            </div>
+          </div>
+
+          <div class="pullquote reveal">
+            <div class="quote-mark">“</div>
+            <p>Every number comes from a script. We never asked a model for a number, and we
+            checked each report against the code and the transcript instead of trusting it.</p>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Source: .local/qwen/INDEX.md</span>
+        </div>
+      </section>
+
+      <!-- ============ 3. THE LIBRARY ============ -->
+      <section class="slide dark" data-title="The library">
+        <div class="chrome">
+          <span class="chrome-label">02 · The library</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">The library</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Get more out of your <em>Claude plan</em></h2>
+          <p class="lead reveal">
+            The expensive model plans and audits. A free model on your own machine writes the code.
+            One prompt installs the whole workflow into your repository — and it is already built,
+            tested and used for 130 real tasks.
+          </p>
+
+          <div class="split reveal">
+            <div class="split-main" data-step>
+              <div class="repo-line">
+                <span class="repo-tag">GitHub</span>
+                <code>github.com/kmkarakaya/qwen-subagent-for-claude</code>
+              </div>
+              <ul class="dash-list">
+                <li>A local <em>Qwen4 35B A3B</em> comes in as the <em>implementer</em> under Claude Opus, on its own branch, with its own brief and report.</li>
+                <li>Not a prompt trick: <em>18 scripts, 2,584 lines</em> that open the task, run it, measure it, score it and refuse a verdict that contradicts the measurements.</li>
+                <li>We run it with <em>Qwen Code</em>; the same repo works just as easily with <em>OpenCode</em>.</li>
+                <li>It never pushes and never opens a pull request on its own. A human merges.</li>
+              </ul>
+            </div>
+            <div class="split-side" data-step>
+              <div class="warn-band">
+                <div class="warn-label">Careful</div>
+                <p>Yolo mode is real authority. One test script once tried to delete the home folder — Windows refused. Run it in a sandbox if that is not what you want.</p>
+              </div>
+              <div class="note-band">
+                <div class="note-label">Why a subagent</div>
+                <p>Your paid plan is scarce. Spend it on planning and judging, not on typing out the volume of work.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">One prompt to install</span>
+        </div>
+      </section>
+
+      <!-- ============ 4. ONE PROMPT (install) ============ -->
+      <section class="slide" data-title="One prompt">
+        <div class="chrome">
+          <span class="chrome-label">03 · Install</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Installation</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">You paste <em>one prompt</em>. It installs itself.</h2>
+          <p class="lead reveal">
+            No config file, no wizard, nothing to fill in by hand. Claude Code reads the setup's own
+            install brief (<code>INSTALL.md</code>, steps S0–S11), adapts it to your project and your
+            machine, and proves the result with a smoke run.
+          </p>
+
+          <div class="prompt-block reveal" data-step>
+            <div class="prompt-head">
+              <span class="prompt-label">Paste into Claude Code</span>
+              <button class="copy-btn" id="copyPrompt" type="button">Copy</button>
+            </div>
+            <p class="prompt-text" id="promptText">Clone https://github.com/kmkarakaya/qwen-subagent-for-claude into <code>.local/qwen</code>, then read <code>.local/qwen/INSTALL.md</code> and install it for this project and this machine.</p>
+          </div>
+
+          <p class="note reveal">
+            That is the whole ask. Everything below on the next slide is what the model does on its own
+            after you press Enter.
+          </p>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">README.md · INSTALL.md</span>
+        </div>
+      </section>
+
+      <!-- ============ 5. WHAT THE INSTALLER DOES ============ -->
+      <section class="slide" data-title="Install steps">
+        <div class="chrome">
+          <span class="chrome-label">04 · What it does</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">INSTALL.md · steps S0–S11</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Four things happen <em>after</em> you press Enter</h2>
+
+          <div class="steps reveal">
+            <div class="step" data-step>
+              <div class="step-num">S1</div>
+              <h3>Clone into <code>.local/qwen</code></h3>
+              <p>Its own <code>.git</code>, so <code>git pull</code> updates it and your repository never tracks it.</p>
+            </div>
+            <div class="step" data-step>
+              <div class="step-num">S2–S3</div>
+              <h3>Adapt it to your project</h3>
+              <p>Your commands, your test runner, your rules — filled into one <code>PROJECT</code> block, not scattered over the setup.</p>
+            </div>
+            <div class="step" data-step>
+              <div class="step-num">S4–S10</div>
+              <h3>Point it at your model</h3>
+              <p>Any OpenAI-compatible endpoint. The key goes to <code>~/.qwen/.env</code>, never into the repository.</p>
+            </div>
+            <div class="step" data-step>
+              <div class="step-num">S11</div>
+              <h3>A smoke task proves it</h3>
+              <p>One real task runs end to end before you trust it with anything that matters.</p>
+            </div>
+          </div>
+
+          <div class="note reveal">
+            <strong>It ships empty.</strong> No task data, no <code>INDEX.md</code>: <code>index.sh</code>
+            writes yours from your own runs and <code>git pull</code> never touches it. Prefer it by hand?
+            Three steps: clone, ignore <code>.local/</code>, add one line to <code>CLAUDE.md</code>.
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">INSTALL.md S0–S11</span>
+        </div>
+      </section>
+
+      <!-- ============ 5. WHAT WE BUILT (interactive infra map) ============ -->
+      <section class="slide dark" data-title="What we built">
+        <div class="chrome">
+          <span class="chrome-label">05 · What we built</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">18 scripts · <span id="infraLoc">2,584</span> lines · one command each</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">We built the <em>machinery</em> so you don't have to</h2>
+          <p class="lead tight reveal">
+            Every number in this deck came out of one of these. Click a script: <strong>who runs it,
+            when it runs, what it does</strong> — and what you would be doing by hand without it.
+          </p>
+
+          <div class="flow-pair reveal" data-step>
+            <div class="flow-diagram" id="infraMap"></div>
+            <div class="flow-detail" id="infraDetail"></div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">scripts/ · click any script</span>
+        </div>
+      </section>
+
+      <!-- ============ 6. ROLES ============ -->
+      <section class="slide" data-title="Roles">
+        <div class="chrome">
+          <span class="chrome-label">06 · Roles</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Five actors</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Five <em>actors</em>, one task</h2>
+          <p class="lead reveal">
+            Every actor has one job, runs named scripts, leaves named files. Nobody audits their own work.
+          </p>
+
+          <div class="roles reveal">
+            <div class="role" data-step>
+              <div class="role-num">01</div>
+              <h3>Planner</h3>
+              <div class="role-who">Claude · Opus</div>
+              <p>Opens the task, writes the brief, launches the run, reads the diff, summarises, opens the PR.</p>
+              <div class="role-io">
+                <div class="role-io-row">
+                  <span class="role-io-label">Runs</span>
+                  <span class="role-io-val"><code>new-task.sh</code><code>run.sh</code><code>stall-watch.sh</code><code>check-cost.cjs</code><code>index.sh</code></span>
+                </div>
+                <div class="role-io-row">
+                  <span class="role-io-label">Leaves</span>
+                  <span class="role-io-val"><code>prompt.md</code><code>check-cost.txt</code><code>INDEX.md</code></span>
+                </div>
+              </div>
+            </div>
+            <div class="role role-accent" data-step>
+              <div class="role-num">02</div>
+              <h3>Implementer</h3>
+              <div class="role-who">Qwen Code · local</div>
+              <p>Writes code on the <code>qwen/&lt;task&gt;</code> branch, commits step by step, runs tests. Never pushes.</p>
+              <div class="role-io">
+                <div class="role-io-row">
+                  <span class="role-io-label">Runs</span>
+                  <span class="role-io-val"><code>report-facts.cjs</code><code>report-lint.cjs</code></span>
+                </div>
+                <div class="role-io-row">
+                  <span class="role-io-label">Leaves</span>
+                  <span class="role-io-val"><code>report.md</code><code>facts.md</code><code>facts.txt</code><code>facts/</code></span>
+                </div>
+              </div>
+            </div>
+            <div class="role" data-step>
+              <div class="role-num">03</div>
+              <h3>Auditor</h3>
+              <div class="role-who">Sonnet</div>
+              <p>Verifies every claim in the report against the transcript and the code. Writes evidenced findings, never a score.</p>
+              <div class="role-io">
+                <div class="role-io-row">
+                  <span class="role-io-label">Runs</span>
+                  <span class="role-io-val"><code>checks.cjs</code><code>report-check.cjs</code></span>
+                </div>
+                <div class="role-io-row">
+                  <span class="role-io-label">Leaves</span>
+                  <span class="role-io-val"><code>checks.txt</code><code>score.json</code><code>report-check.json</code></span>
+                </div>
+              </div>
+            </div>
+            <div class="role" data-step>
+              <div class="role-num">04</div>
+              <h3>Referee</h3>
+              <div class="role-who">Scripts</div>
+              <p>Runs the tests, computes the score and the report accuracy, rejects contradictory verdicts.</p>
+              <div class="role-io">
+                <div class="role-io-row">
+                  <span class="role-io-label">Runs</span>
+                  <span class="role-io-val"><code>score.cjs</code><code>effort.cjs</code><code>activity.cjs</code><code>report-check.cjs</code></span>
+                </div>
+                <div class="role-io-row">
+                  <span class="role-io-label">Leaves</span>
+                  <span class="role-io-val"><code>evaluation.md</code><code>check.txt</code><code>effort.txt</code><code>status.txt</code></span>
+                </div>
+              </div>
+            </div>
+            <div class="role" data-step>
+              <div class="role-num">05</div>
+              <h3>Decider</h3>
+              <div class="role-who">Human</div>
+              <p>Merge, push, release. No script, no file: a human has the last word.</p>
+              <div class="role-io">
+                <div class="role-io-row">
+                  <span class="role-io-label">Runs</span>
+                  <span class="role-io-val"><code>git push</code><code>gh pr merge</code></span>
+                </div>
+                <div class="role-io-row">
+                  <span class="role-io-label">Leaves</span>
+                  <span class="role-io-val">the merged commit on <code>main</code></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="gitflow reveal" data-step>
+            <span class="gitflow-label">Git flow</span>
+            <span class="gitflow-step">main</span>
+            <span class="gitflow-arrow">→</span>
+            <span class="gitflow-step"><code>new-task.sh</code> branches <code>qwen/&lt;task&gt;</code></span>
+            <span class="gitflow-arrow">→</span>
+            <span class="gitflow-step">Qwen commits each step, never pushes</span>
+            <span class="gitflow-arrow">→</span>
+            <span class="gitflow-step"><code>run.sh</code> records <code>git-before</code> / <code>git-after</code></span>
+            <span class="gitflow-arrow">→</span>
+            <span class="gitflow-step">you OK the push</span>
+            <span class="gitflow-arrow">→</span>
+            <span class="gitflow-step">PR → CI → squash-merge</span>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Separation of roles = audit</span>
+        </div>
+      </section>
+
+      <!-- ============ 7. FLOW DIAGRAM (interactive) ============ -->
+      <section class="slide dark flow-slide" data-title="Flow diagram">
+        <div class="chrome">
+          <span class="chrome-label">07 · Flow</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Interactive diagram</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">The <em>journey</em> of one task</h2>
+          <p class="lead reveal">
+            One press per step: the node lights up and the panel below says who runs it,
+            when, what it runs and what it leaves on disk. 12 steps, in the order they really happen.
+          </p>
+
+          <div class="flow-pair reveal" data-step>
+            <div class="flow-diagram" id="flowDiagram"></div>
+            <div class="flow-detail" id="flowDetail"></div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">5 stages &middot; 12 steps &middot; <span class="flow-walk-where">step <span class="flow-walk-count">&ndash;</span> of 12</span></span>
+        </div>
+      </section>
+
+      <!-- ============ 8. TAKING OVER A CONTRIBUTION PR ============ -->
+      <section class="slide" data-title="Contribution PRs">
+        <div class="chrome">
+          <span class="chrome-label">08 · Contribution PRs</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Work that arrives from outside</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Taking over <em>someone else's</em> PR</h2>
+          <p class="lead reveal">
+            The same flow works for an inbound pull request. One command, one brief.
+          </p>
+
+          <div class="cmd reveal">
+            <span class="cmd-prompt">$</span>
+            <code>bash .local/qwen/scripts/pr-task.sh &lt;pr&gt; --notes decisions.md</code>
+          </div>
+
+          <div class="cols-2 reveal">
+            <div class="col" data-step>
+              <h3>What it does</h3>
+              <ul class="dash-list">
+                <li>Reads the PR with <code>gh pr view</code> / <code>gh pr list</code>.</li>
+                <li>Pulls the head into a <code>pr-&lt;pr&gt;</code> branch.</li>
+                <li>Opens a code task on that branch.</li>
+                <li>Writes the whole brief itself.</li>
+              </ul>
+            </div>
+            <div class="col" data-step>
+              <h3>When it refuses</h3>
+              <ul class="dash-list">
+                <li><code>gh</code> missing · PR unreadable · data not safe</li>
+                <li>empty notes · branch clash · task folder taken · lock held</li>
+              </ul>
+              <div class="note-band">
+                <div class="note-label">Security boundary</div>
+                <p>The PR author's text enters the brief as <em>quoted data</em>, never as instructions.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">pr-task.sh</span>
+        </div>
+      </section>
+
+      <!-- ============ 9. THE REFEREE ============ -->
+      <section class="slide dark" data-title="The referee">
+        <div class="chrome">
+          <span class="chrome-label">09 · The referee</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Why you can believe these numbers</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">A model cannot <em>talk its way</em> past a script</h2>
+          <p class="lead tight reveal">
+            The auditor writes findings with evidence and <em>no number at all</em>. The scripts do the
+            arithmetic — and refuse a judgement that contradicts what they measured.
+          </p>
+
+          <div class="refuse-grid reveal" data-step id="refuseGrid"></div>
+
+          <div class="evidence reveal" data-step>
+            <div class="evidence-label">What one task folder keeps</div>
+            <div class="evidence-files" id="evidenceFiles"></div>
+            <p class="evidence-note">Nothing is thrown away. Anyone can re-run the checks on a task from
+            last month and get the same number.</p>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">checks.cjs · score.cjs · report-check.cjs</span>
+        </div>
+      </section>
+
+      <!-- ============ 10. REAL USE IN RAGSTATION ============ -->
+      <section class="slide" data-title="Field use">
+        <div class="chrome">
+          <span class="chrome-label">10 · Field use</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">In production</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal"><em>130 tasks</em> on RAGStation</h2>
+          <p class="lead reveal">
+            A TypeScript / Express 5 ESM, LangChain-based multi-tenant RAG backend.
+            The measurement was made on this repo, on real work.
+          </p>
+
+          <div class="work-grid reveal" data-step>
+            <div class="work-item"><span class="work-tag">Release</span>Tailwind v4 upgrade — shipped in a public release</div>
+            <div class="work-item"><span class="work-tag">Infra</span>Vector store adapters: Chroma, pgvector, Qdrant, Weaviate, OpenSearch</div>
+            <div class="work-item"><span class="work-tag">Feature</span>OCR, EPUB reader, MCP server</div>
+            <div class="work-item"><span class="work-tag">Maintenance</span>Documentation sweeps, CI fixes, flaky test fixes</div>
+            <div class="work-item"><span class="work-tag">Release</span>Releases 0.12 through 0.16</div>
+            <div class="work-item"><span class="work-tag">Contribution</span>PR #18, #19, #62–#64, #66, #72, #73, #80–#89, #112, #113, #120, #122</div>
+          </div>
+
+          <div class="stories reveal" data-step>
+            <div class="story">
+              <div class="story-label">A real bug the auditor caught</div>
+              <p>In Tailwind v4 a <code>@layer</code> rule let an unlayered rule outrank a utility class: the login screen never hid after sign-in. <em>Tests were green.</em></p>
+            </div>
+            <div class="story">
+              <div class="story-label">A wrong report Qwen corrected</div>
+              <p>It asked an open question, read the CSS, found the earlier report wrong, made the smallest fix and added a test that fails without it.</p>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">kmkarakaya/ragstation</span>
+        </div>
+      </section>
+
+      <!-- ============ 11. THE COST WE PAID ============ -->
+      <section class="slide dark" data-title="The cost">
+        <div class="chrome">
+          <span class="chrome-label">11 · The cost</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Two costs, and only one is yours</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">We paid the <em>setup cost</em>. You don't.</h2>
+          <p class="lead tight reveal">
+            Building this workflow, breaking it and fixing it cost real cloud tokens — on a single day,
+            more than the checking and orchestration of the first twelve tasks put together. That bill is
+            already paid; you clone the result.
+          </p>
+
+          <div class="cost-split reveal">
+            <div class="cost-card" data-step>
+              <div class="cost-label">One-off: building the setup</div>
+              <div class="cost-value"><span data-count="58">0</span><small>M tokens read</small></div>
+              <ul class="cost-list">
+                <li><b>278</b> model calls and <b>45 min</b> of model time, on one day (2026-12-12)</li>
+                <li>Measured by <code>opus-cost.cjs</code> into <code>tasks/opus-other.txt</code></li>
+                <li>More than the first twelve tasks cost to check and orchestrate (~41 M cloud)</li>
+                <li class="cost-you">You do not pay this</li>
+              </ul>
+            </div>
+            <div class="cost-card cost-card-accent" data-step>
+              <div class="cost-label">Per task: what you pay</div>
+              <div class="cost-value"><span data-count="3.5" data-decimals="1">0</span><small>M cloud tokens / task</small></div>
+              <ul class="cost-list">
+                <li>Cloud <em>with</em> Qwen, measured over 127 tasks: <b>445.2 M</b> tokens</li>
+                <li>Cloud <em>without</em> Qwen, the same tasks: <b>2,793.5 M</b> — the estimate</li>
+                <li><b>81%</b> of written tokens — the expensive kind, the kind that is work — moved local</li>
+                <li class="cost-you">This is the only recurring bill</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="note reveal">
+            <strong>Read it honestly:</strong> tokens of different models are not equal in money, so this
+            compares <em>amounts of work</em>, not invoices. And the local share is an upper bound — the
+            six assumptions behind it are printed next to the number by <code>token-gain.cjs</code>.
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">README.md · Cost</span>
+        </div>
+      </section>
+
+      <!-- ============ 12. TOKEN GAIN ============ -->
+      <section class="slide dark" data-title="Token gain">
+        <div class="chrome">
+          <span class="chrome-label">12 · Token gain</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">From cloud to local</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Token <em>gain</em></h2>
+          <p class="lead reveal">
+            Estimated cloud tokens without Qwen, against the cloud consumption measured with Qwen.
+          </p>
+
+          <div class="gain-grid reveal" id="gainGrid" data-step></div>
+
+          <div class="note reveal" data-step>
+            <strong>Assumption:</strong> without Qwen the flow is Opus plans → Sonnet writes → Sonnet reviews.
+            Sonnet is assumed to spend the same number of tokens Qwen did; that was not measured,
+            so the shifted share is an <em>upper bound</em>.
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Measured on 127 / 130 tasks</span>
+        </div>
+      </section>
+
+      <!-- ============ 14. QUALITY HEADLINE ============ -->
+      <section class="slide" data-animate="bars" data-title="Quality">
+        <div class="chrome">
+          <span class="chrome-label">13 · Quality</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Measured by scripts</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Quality: the <em>three headline</em> numbers</h2>
+          <p class="lead reveal">
+            Every figure on this slide is computed by <code>score.cjs</code> or
+            <code>report-check.cjs</code> from the task folders. Nothing here was typed in.
+          </p>
+
+          <div class="quality-grid reveal">
+            <div class="q-card big" data-step>
+              <div class="q-label">Average code review score</div>
+              <div class="q-value"><span data-count="92.87" data-decimals="2">0</span><small>/ 100 points</small></div>
+              <div class="q-sub">mean of the 111 tasks that were graded (130 tasks ran, 19 still ungraded)</div>
+            </div>
+            <div class="q-card" data-step>
+              <div class="q-label">Tests executed</div>
+              <div class="q-value"><span data-count="134574">0</span><small>passed</small></div>
+              <div class="q-sub">out of 134,575 test cases run by the test command across the 111 graded tasks</div>
+            </div>
+            <div class="q-card" data-step>
+              <div class="q-label">Worst defect per task</div>
+              <div class="donut-wrap">
+                <svg id="defectDonut" viewBox="0 0 120 120" role="img" aria-label="Donut: 111 graded tasks split by worst defect class"></svg>
+                <div class="donut-legend" id="defectLegend"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">score.cjs</span>
+        </div>
+      </section>
+
+      <!-- ============ 15. REPORT HONESTY + RUBRIC ============ -->
+      <section class="slide" data-animate="bars" data-title="Report honesty">
+        <div class="chrome">
+          <span class="chrome-label">14 · Report honesty</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Report accuracy · the rubric</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Did the model <em>report what it actually did</em>?</h2>
+          <p class="lead reveal">
+            The auditor checks every claim in <code>report.md</code> against the transcript and the diff,
+            and a script turns those findings into one of four accuracy classes.
+          </p>
+
+          <div class="split reveal">
+            <div class="split-main" data-step>
+              <h3>Report accuracy — 128 accuracy-graded tasks (count of tasks per class)</h3>
+              <div class="accuracy-bars" id="accuracyBars"></div>
+            </div>
+            <div class="split-side" data-step>
+              <h3>Where the 100 score points come from</h3>
+              <div class="rubric-bar" id="rubricBar"></div>
+              <div class="rubric-legend" id="rubricLegend"></div>
+              <div class="note-band">
+                <div class="note-label">Read it this way</div>
+                <p>Each segment is the maximum a task can earn on that axis; the six maxima add up to
+                100 points. Functional Correctness is worth the most.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">report-check.cjs · score.cjs</span>
+        </div>
+      </section>
+
+      <!-- ============ 14. TASK EXPLORER ============ -->
+      <section class="slide" data-title="Task explorer">
+        <div class="chrome">
+          <span class="chrome-label">15 · Task explorer</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">130 tasks</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Task <em>explorer</em></h2>
+          <p class="lead reveal">
+            Search, filter, sort; click a row to see the details.
+          </p>
+
+          <div class="explorer-controls reveal" data-step>
+            <input type="search" id="searchInput" placeholder="Search task name or goal…" />
+            <select id="typeFilter">
+              <option value="all">All types</option>
+              <option value="code">code</option>
+              <option value="review">review</option>
+            </select>
+            <select id="defectFilter">
+              <option value="all">All defects</option>
+              <option value="NONE">NONE</option>
+              <option value="MINOR">MINOR</option>
+              <option value="MAJOR">MAJOR</option>
+            </select>
+            <select id="sortSelect">
+              <option value="id"># (ascending)</option>
+              <option value="scoreDesc">Score (high → low)</option>
+              <option value="scoreAsc">Score (low → high)</option>
+              <option value="durationDesc">Duration (long → short)</option>
+              <option value="writtenDesc">Written tokens (many → few)</option>
+            </select>
+            <span class="result-count" id="resultCount"></span>
+          </div>
+
+          <div class="table-wrap reveal" data-step>
+            <table class="task-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Task</th>
+                  <th>Type</th>
+                  <th>Time</th>
+                  <th>Score</th>
+                  <th>Defect</th>
+                  <th>Accuracy</th>
+                  <th>Written</th>
+                </tr>
+              </thead>
+              <tbody id="taskBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Click a row</span>
+        </div>
+      </section>
+
+      <!-- ============ 17. SCORE DISTRIBUTION ============ -->
+      <section class="slide" data-title="Score distribution">
+        <div class="chrome">
+          <span class="chrome-label">16 · Score spread</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">111 graded tasks · one bar per score band</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">An average can <em>hide</em> anything. This is the whole spread.</h2>
+          <p class="lead reveal">
+            84 of the 111 graded tasks scored 90 or above, and 23 scored exactly 100. The 92.87 average is
+            the top of a tall pile, not a few good runs pulling a weak middle up.
+          </p>
+
+          <div class="fig-full reveal" data-step>
+            <h3>How many tasks landed in each score band</h3>
+            <p class="chart-sub">X axis: code review score in points, in bands 2.5 points wide (67.5–102.5 shown; every graded task lies inside). Y axis: number of tasks in the band. Dashed lines: mean 92.87 and median 93.75 points.</p>
+            <svg id="figScoreHist" viewBox="0 0 1400 340" role="img" aria-label="Histogram of graded task scores"></svg>
+            <div class="chart-legend">
+              <span><i class="dot major"></i>Below 80 points — 7 tasks</span>
+              <span><i class="dot minor"></i>80–90 points — 20 tasks</span>
+              <span><i class="dot none"></i>90–100 points — 84 tasks</span>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Hover a bar for its exact count</span>
+        </div>
+      </section>
+
+      <!-- ============ 18. SCORE vs SIZE ============ -->
+      <section class="slide" data-title="Score vs size">
+        <div class="chrome">
+          <span class="chrome-label">17 · Score vs size</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">111 graded tasks · one dot per task</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Bigger jobs score <em>a little</em> lower</h2>
+          <p class="lead reveal">
+            Across the measured range — 30 to 537 model calls — the fitted line falls 11.0 score points
+            (r = −0.27). A weak relationship: size explains part of the drop, and three of the 27 tasks
+            above 200 calls still scored 100.
+          </p>
+
+          <div class="fig-full reveal" data-step>
+            <h3>Score against how much work the task was</h3>
+            <p class="chart-sub">X axis: model calls the task needed (count, 0–600). Y axis: code review score in points (65–100). Dashed line: least-squares fit over all 111 dots. Dot colour: worst defect found in that task.</p>
+            <svg id="figScatter" viewBox="0 0 1400 340" role="img" aria-label="Scatter of score against model calls per task"></svg>
+            <div class="chart-legend">
+              <span><i class="dot none"></i>NONE — no defect found</span>
+              <span><i class="dot minor"></i>MINOR — small slip</span>
+              <span><i class="dot major"></i>MAJOR — broken or false result</span>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Click a dot to open the task</span>
+        </div>
+      </section>
+
+      <!-- ============ 19. FIFTEEN DAYS (timeline) ============ -->
+      <section class="slide" data-title="Fifteen days">
+        <div class="chrome">
+          <span class="chrome-label">18 · Fifteen days</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">10 – 24 December 2026 · 14 working days</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Fifteen days, <em>130 tasks</em></h2>
+          <p class="lead reveal">
+            60 hours of model time, 78,043 lines of code added, 19,704 model calls — one bar per
+            calendar day the setup ran (16 December was a rest day).
+          </p>
+
+          <div class="fig-full reveal" data-step>
+            <h3>What each day produced</h3>
+            <p class="chart-sub">X axis: calendar day (December 2026) · left Y axis: lines of code added (gridlines every 4,000; the busiest day, 2026-12-18, added 11,349) · right Y axis: average score that day (80–100 points)</p>
+            <svg id="figTimeline" viewBox="0 0 1400 220" role="img" aria-label="Daily lines of code added and average score"></svg>
+            <div class="chart-legend">
+              <span><i class="key-bar"></i>Bars — lines of code added (left axis)</span>
+              <span><i class="key-line"></i>Line + dots — average score, points (right axis)</span>
+              <span class="legend-note">dot area = tasks run that day</span>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Hover a day for its exact totals</span>
+        </div>
+      </section>
+
+      <!-- ============ 20. WE GOT BETTER AT USING IT ============ -->
+      <section class="slide" data-title="Learning curve">
+        <div class="chrome">
+          <span class="chrome-label">19 · Learning curve</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">First 55 graded tasks vs. last 55</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">We got better at <em>using it</em></h2>
+          <p class="lead reveal">
+            Same model, same weights, no retraining. What changed was the briefs, the checks and how we
+            sized a task. Bar length is the value itself; the arrow is the change from the first half to
+            the second.
+          </p>
+
+          <div class="fig-half reveal" data-step>
+            <h3>Then vs. now — average per task</h3>
+            <p class="chart-sub">Bar length = the average value of one task, pale bar = first 55 graded tasks, gold bar = last 55. Both bars in a row share one scale, so lengths are comparable. Right columns: the two values, then the change in percent.</p>
+            <div class="pair-rows" id="pairRows"></div>
+            <div class="chart-legend">
+              <span><i class="dot then"></i>Then — average of the first 55 graded tasks</span>
+              <span><i class="dot now"></i>Now — average of the last 55 graded tasks</span>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">111 graded tasks · first 55 vs. last 55, the middle one left out</span>
+        </div>
+      </section>
+
+      <!-- ============ 21. BOTH ENDS OF THE RANGE ============ -->
+      <section class="slide" data-title="Both ends">
+        <div class="chrome">
+          <span class="chrome-label">20 · Both ends</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Best three · worst three</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Both ends of the <em>range</em>, named</h2>
+          <p class="lead reveal">
+            No cherry-picking and no hiding: the three highest and the three lowest graded tasks, with
+            what each one was. Click a row for the full record.
+          </p>
+
+          <div class="fig-half reveal" data-step>
+            <h3>Highest and lowest code review scores of the 111 graded tasks</h3>
+            <p class="chart-sub">Left number: code review score in points out of 100. The number after the name is the task id. Right: worst defect class ("clean" = no defect found) and wall-clock time in minutes.</p>
+            <div class="rank-list" id="rankList"></div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">Click a task to open its record</span>
+        </div>
+      </section>
+
+      <!-- ============ 17. WHERE THE EFFORT WENT ============ -->
+            <!-- ============ 22. WHERE THE EFFORT WENT ============ -->
+            <section class="slide" data-title="Effort">
+        <div class="chrome">
+          <span class="chrome-label">21 · Effort</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+                <div class="kicker reveal">Three histograms · 129 of the 130 tasks</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Where the <em>effort</em> went</h2>
+                <p class="lead reveal">
+                  A normal task was 21 minutes, 140 model calls and 463 lines of code — those are the
+                  medians. The bars far to the right are the deliberately large jobs we gave it on purpose.
+          </p>
+
+                <div class="fig-full reveal" data-step>
+                  <h3>How many tasks fell in each size band</h3>
+                  <p class="chart-sub">Three stacked histograms, one per measure. X axis (bottom of each row): minutes per task / model calls per task / lines of code added per task. Y axis: number of tasks in that band. The dashed line in each row is the median.</p>
+                  <svg id="figEffort" viewBox="0 0 1400 330" role="img" aria-label="Histograms of task duration, model calls and lines added"></svg>
+                  <div class="chart-legend">
+                    <span><i class="dot minor"></i>Bar height = number of tasks in the band</span>
+                    <span class="legend-note">dashed line = median of that measure</span>
+                  </div>
+          </div>
+              </div>
+              <div class="foot">
+                <span class="foot-label">qwen subagent for claude</span>
+                <span class="foot-note">Hover a bar for its band and count</span>
+              </div>
+            </section>
+
+            <!-- ============ 23. THE WHOLE RUN IN NUMBERS ============ -->
+            <section class="slide" data-title="The whole run">
+              <div class="chrome">
+          <span class="chrome-label">22 · The whole run</span>
+          <span class="chrome-counter"></span>
+              </div>
+              <div class="body">
+                <div class="kicker reveal">10 – 24 December 2026 · the totals</div>
+                <div class="rule-short reveal"></div>
+                <h2 class="reveal">The whole run, <em>counted</em></h2>
+                <p class="lead reveal">
+                  Every figure below is summed straight out of the 130 task folders by script. These are the
+                  numbers a "it's just a toy model" claim has to explain.
+                </p>
+
+                <div class="stat-strip reveal" data-step id="scaleStrip"></div>
+
+                <div class="note reveal">
+                  <strong>What each number counts:</strong> <em>tasks</em> = task folders in
+                  <code>tasks/</code>; <em>days</em> = calendar days with at least one task; <em>hours</em> =
+                  sum of per-task model time; <em>lines</em> = lines added across all diffs; <em>model calls</em>
+                  and <em>tool calls</em> = entries in the run transcripts; <em>tokens read</em> = input tokens
+                  the local model processed; <em>tests green</em> = test cases that passed.
+                </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+                <span class="foot-note">totals.cjs · INDEX.md</span>
+        </div>
+      </section>
+
+            <!-- ============ 24. THE HONEST READ (heat) ============ -->
+            <section class="slide" data-title="Honest read">
+        <div class="chrome">
+          <span class="chrome-label">23 · Honest read</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+                <div class="kicker reveal">111 graded tasks · worst defect × report accuracy</div>
+          <div class="rule-short reveal"></div>
+                <h2 class="reveal">Did bad code come with a <em>lying report</em>?</h2>
+                <p class="lead reveal">
+                  Rows are the worst defect the auditor found; columns are how accurately the model described
+                  its own work. Each cell is the number of tasks in that combination — the four columns add up
+                  to 111.
+          </p>
+
+                <div class="fig-half reveal" data-step>
+                  <h3>Tasks per cell (darker = more tasks)</h3>
+                  <div class="heat" id="figHeat"></div>
+                  <div class="chart-legend">
+                    <span><i class="dot minor"></i>Cell value = count of tasks (0–35; darkest cell = 35)</span>
+                    <span class="legend-note">row totals: 23 clean · 75 minor · 13 major</span>
+            </div>
+          </div>
+
+                <div class="note reveal">
+                  <strong>Read the MAJOR row:</strong> of the 13 tasks with a major defect, only 2 described
+                  their work accurately — 8 got it significantly wrong and 1 reported outright false results.
+                  The referee caught them from the measurements; the score did not have to be told to be
+                  suspicious.
+                </div>
+              </div>
+              <div class="foot">
+                <span class="foot-label">qwen subagent for claude</span>
+                <span class="foot-note">Hover a cell for its exact count</span>
+              </div>
+            </section>
+
+            <!-- ============ 25. THE MACHINERY ============ -->
+            <section class="slide" data-title="The machinery">
+              <div class="chrome">
+          <span class="chrome-label">24 · The machinery</span>
+          <span class="chrome-counter"></span>
+              </div>
+              <div class="body">
+                <div class="kicker reveal">What the local model actually took off the cloud</div>
+                <div class="rule-short reveal"></div>
+                <h2 class="reveal">The <em>machinery</em>, measured</h2>
+                <p class="lead reveal">
+                  99.4% of the tokens the local model processed were reads, not writes — which is exactly the
+                  split that makes this cheap: reading context locally is nearly free, writing code in the
+                  cloud is not.
+                </p>
+
+                <div class="fig-half reveal" data-step>
+                  <h3>Token split, cache reuse and tool failures</h3>
+                  <p class="chart-sub">Each row states its own measure and denominator. Bar length is the share of the stated total; the number on the right is the exact value.</p>
+                  <div class="mech" id="mechBlock"></div>
+                </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+                <span class="foot-note">token-gain.cjs · 127 / 130 tasks</span>
+        </div>
+      </section>
+
+      <!-- ============ 19. BRING IT TO YOUR PROJECT ============ -->
+      <section class="slide" data-title="Your project">
+        <div class="chrome">
+          <span class="chrome-label">25 · Your project</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Portability</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Bring it to <em>your</em> project</h2>
+          <p class="lead tight reveal">
+            The setup ships with our project's values as examples, on purpose, so you can see what to
+            write. Everything project-specific sits in <em>one block</em> at the top of one file.
+          </p>
+
+          <div class="portability reveal">
+            <div class="port-left" data-step>
+              <div class="port-label">scripts/lib.cjs — the <code>PROJECT</code> block</div>
+              <div class="port-rows" id="projectRows"></div>
+            </div>
+            <div class="port-right" data-step>
+              <div class="port-label">Five places hold a project's values</div>
+              <ol class="port-places" id="adaptPlaces"></ol>
+              <div class="note-band">
+                <div class="note-label">Any stack</div>
+                <p>The checks run <em>your command lines</em>. Test totals are read by a parser you pick:
+                <code>node:test</code>, <code>pytest</code>, <code>cargo test</code> — or your own.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="pullquote reveal" data-step>
+            <div class="quote-mark">“</div>
+            <p>The one-prompt install fills all five in for you, then runs a smoke task to prove it.
+            You review what it wrote; you do not write it.</p>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">scripts/lib.cjs · INSTALL.md S2–S3</span>
+        </div>
+      </section>
+
+      <!-- ============ 27. LIMITS ============ -->
+      <section class="slide" data-title="Limits">
+        <div class="chrome">
+          <span class="chrome-label">26 · Limits</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Where it breaks</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">What it <em>cannot</em> do</h2>
+          <p class="lead reveal">
+            Stated plainly, because a deck that hides the failures is not worth reading.
+          </p>
+
+          <div class="reveal dash-split" data-step>
+            <ul class="dash-list tight">
+              <li><b>Long context drifts.</b> After roughly 100 tool calls in one run the model starts losing track of the instructions it was given.</li>
+              <li><b>Confident wrong claims happen.</b> 9 of the 128 accuracy-graded tasks reported a result that was simply false.</li>
+              <li><b>Visual verification is weak.</b> It cannot reliably judge what a rendered page looks like; that check stays human.</li>
+              <li><b>Some failures were ours.</b> A 300-turn cap we set produced the lowest score of the whole study, 68.75. We removed the cap and put a stall watcher in its place.</li>
+            </ul>
+          </div>
+          <div class="reveal dash-split" data-step>
+            <ul class="dash-list tight">
+              <li><b>One machine, one user.</b> The measurement is not a claim about throughput on a shared server.</li>
+              <li><b>The auditor is a model too.</b> It can miss things; the scripts underneath it cannot.</li>
+              <li><b>It runs with <em>your</em> permissions.</b> Sandbox it if that is not what you want: <code>workspace-write</code> on Linux, <code>--sandbox sandbox-exec</code> on macOS, <code>--sandbox docker</code> on Windows.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">.local/qwen/README.md · Limits</span>
+        </div>
+      </section>
+
+      <!-- ============ 28. LESSONS ============ -->
+      <section class="slide" data-title="Lessons">
+        <div class="chrome">
+          <span class="chrome-label">27 · Lessons</span>
+          <span class="chrome-counter"></span>
+        </div>
+        <div class="body">
+          <div class="kicker reveal">Six rules you can copy</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">Six <em>lessons</em>, already built into the repo</h2>
+          <p class="lead reveal">
+            Each one came out of a failure we actually hit, and each one is a script or a rule in the
+            library — not advice you have to remember.
+          </p>
+
+          <div class="cols-2 reveal">
+            <div class="col" data-step>
+              <ul class="dash-list tight">
+                <li><b>Audit; don't restrict.</b> Watch what the model does instead of capping it — the cap caused more failures than the behaviour it prevented.</li>
+                <li><b>Leave the arithmetic to scripts.</b> A model that computes its own score inflates it; <code>score.cjs</code> cannot.</li>
+                <li><b>Never tell the auditor the expected answer.</b> It finds the same things either way, and its honesty is worth more than its agreement.</li>
+              </ul>
+            </div>
+            <div class="col" data-step>
+              <ul class="dash-list tight">
+                <li><b>Don't restrict what you don't understand — watch it first.</b></li>
+                <li><b>Put instructions where they get re-read</b>, not once at the top of a long run.</li>
+                <li><b>Someone other than the writer must review.</b> The implementer never grades its own work.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <span class="foot-label">qwen subagent for claude</span>
+          <span class="foot-note">.local/qwen/README.md</span>
+        </div>
+      </section>
+
+      <!-- ============ 21. CONCLUSION ============ -->
+      <section class="slide dark chromeless" data-title="Conclusion">
+        <div class="closing-wrap">
+          <div class="kicker reveal">Conclusion</div>
+          <div class="rule-short reveal"></div>
+          <h2 class="reveal">What did we <em>get</em>?</h2>
+
+          <div class="takeaways reveal">
+            <div class="takeaway" data-step>
+              <div class="tk-num">01</div>
+              <h3>The volume went local</h3>
+              <p><b>81%</b> of written tokens and <b>84%</b> of cache reads moved to the local model, over <b>127</b> tasks.</p>
+            </div>
+            <div class="takeaway" data-step>
+              <div class="tk-num">02</div>
+              <h3>Quality stayed high</h3>
+              <p><b>92.87/100</b> average over <b>111</b> scored tasks; <b>23</b> tasks had no defect at all.</p>
+            </div>
+            <div class="takeaway" data-step>
+              <div class="tk-num">03</div>
+              <h3>Tests held up</h3>
+              <p><b>134,574</b> of the <b>134,575</b> tests that ran passed.</p>
+            </div>
+            <div class="takeaway" data-step>
+              <div class="tk-num">04</div>
+              <h3>The report is honest, not flattering</h3>
+              <p><b>20</b> of the <b>128</b> accuracy-graded reports were fully accurate and <b>9</b> contained wrong results — and a script said so.</p>
+            </div>
+          </div>
+
+          <div class="invite reveal" data-step>
+            <div class="invite-text">
+              <div class="invite-label">Come and use it</div>
+              <p>The library, every script and the full 130-task report are public. Qwen Code or OpenCode — clone the repo, paste one prompt into Claude, and it installs itself.</p>
+            </div>
+            <a class="invite-url" href="https://github.com/kmkarakaya/qwen-subagent-for-claude" target="_blank" rel="noopener">github.com/kmkarakaya/qwen-subagent-for-claude</a>
+          </div>
+
+          <div class="closing reveal" data-step>
+            This deck was generated from the repo's own <code>INDEX.md</code> and scripts. Every number was computed, not typed. Visual style derived from the MIT-licensed <a href="https://github.com/zarazhangrui/frontend-slides" target="_blank" rel="noopener">frontend-slides</a> template pack (© 2025 Zara Zhang).
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <nav class="dots" id="dots"></nav>
+  <button class="icon-btn fullscreen-btn" id="fullscreenBtn" title="Fullscreen">⛶</button>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer">
+    <button class="drawer-close" id="drawerClose">✕</button>
+    <div id="drawerContent"></div>
+  </aside>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <!-- Inline editing affordances -->
+  <div class="edit-hotzone"></div>
+  <button class="edit-toggle" id="editToggle" title="Edit mode (E)">✏️</button>
+  <div class="edit-banner" id="editBanner">Edit mode · click any text to type · <b>Ctrl+S</b> save · <b>E</b> exit</div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

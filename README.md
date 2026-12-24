@@ -256,6 +256,11 @@ Apart from the `PROJECT` block it reads, `scripts/` is the same for every projec
 
 ## Our results
 
+There is an interactive slide deck over this measurement — 130 tasks, every chart drawn from the same
+data: **[presentation/index.html](presentation/index.html)** (open it directly, or
+[on GitHub Pages](https://kmkarakaya.github.io/qwen-subagent-for-claude/presentation/) once Pages is
+enabled for the repository). It is regenerated with `node presentation/build-data.cjs .`.
+
 The figures below come from the author's own `INDEX.md` (one row per task, with the run, the tokens, the
 effort, the tests, the code review score, its defects and confidence, and the report accuracy; every number in it
 comes from a script). It is not shipped: your `INDEX.md` holds your tasks.
